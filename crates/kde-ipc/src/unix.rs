@@ -44,7 +44,10 @@ impl UnixIpcClient {
 
         let mut reader = BufReader::new(stream);
         let frame = read_frame(&mut reader)?.ok_or_else(|| {
-            io::Error::new(io::ErrorKind::UnexpectedEof, "daemon closed without a response")
+            io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "daemon closed without a response",
+            )
         })?;
         let response: IpcResponse = serde_json::from_slice(&frame)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -100,10 +103,7 @@ impl UnixIpcServer {
 
         remove_stale_socket(&socket_path)?;
         let listener = UnixListener::bind(&socket_path)?;
-        if let Err(error) = fs::set_permissions(
-            &socket_path,
-            fs::Permissions::from_mode(0o600),
-        ) {
+        if let Err(error) = fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600)) {
             let _ = fs::remove_file(&socket_path);
             return Err(error);
         }
@@ -188,9 +188,7 @@ fn read_frame<R: Read>(reader: &mut BufReader<R>) -> io::Result<Option<Vec<u8>>>
     if bytes_read > MAX_MESSAGE_BYTES || frame.last() != Some(&b'\n') {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!(
-                "IPC frame exceeds {MAX_MESSAGE_BYTES} bytes or has no newline terminator"
-            ),
+            format!("IPC frame exceeds {MAX_MESSAGE_BYTES} bytes or has no newline terminator"),
         ));
     }
 
