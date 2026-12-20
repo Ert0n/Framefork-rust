@@ -1690,9 +1690,8 @@ impl UiApp {
                 {
                     if self.config.portable_mode {
                         self.settings.start_with_windows = false;
-                        autostart_err = Some(
-                            "Automatic startup is disabled in portable mode.".to_string(),
-                        );
+                        autostart_err =
+                            Some("Automatic startup is disabled in portable mode.".to_string());
                     } else {
                         match crate::autostart::set_autostart_enabled(sw) {
                             Ok(()) => self.settings.start_with_windows = sw,
