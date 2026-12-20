@@ -1,4 +1,4 @@
-//! Persistent user configuration (`%APPDATA%\frame-rust\settings.json`) with atomic writes.
+//! Persistent user configuration with atomic writes (per-user AppData or portable data folder).
 //!
 //! Stores global engine preferences (FPS, audio volume/mute, pause policy, GPU preference,
 //! extra library folders) alongside per-monitor wallpaper assignments and per-wallpaper
