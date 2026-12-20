@@ -203,7 +203,9 @@ pub fn trim_webview_children_working_sets() {
         }
     }
     // SAFETY: Close the snapshot acquired above.
-    unsafe { let _ = CloseHandle(snap); }
+    unsafe {
+        let _ = CloseHandle(snap);
+    }
 
     let self_pid = unsafe { GetCurrentProcessId() };
     let mut frontier: Vec<u32> = rows
