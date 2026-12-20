@@ -37,10 +37,12 @@ The archive is created at:
 
     build/kde-wallpaper/framefork-kde-wallpaper.zip
 
+The ZIP has KPackage's expected root layout: metadata.json and contents/.
+
 ## Install for the current user
 
-    kpackagetool6 --type Plasma/Wallpaper \
-      --install build/kde-wallpaper/framefork-kde-wallpaper.zip
+    kpackagetool6 --type Plasma/Wallpaper --install \
+      build/kde-wallpaper/framefork-kde-wallpaper.zip
 
 Then open Desktop and Wallpaper → Wallpaper Type → Framefork in Plasma's
 desktop configuration.
@@ -62,7 +64,7 @@ or log out and back in.
 
 Useful log command:
 
-    journalctl --user -f | grep -i '\\[Framefork\\]'
+    journalctl --user -f | grep -i '\[Framefork\]'
 
 ## Next steps
 
