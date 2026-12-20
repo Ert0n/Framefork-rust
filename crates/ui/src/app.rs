@@ -2085,11 +2085,16 @@ impl UiApp {
                     let tx = self.install_update_tx.clone();
                     let ptx = self.update_progress_tx.clone();
                     let expected_size = self.latest_update.as_ref().and_then(|u| u.msi_size_bytes);
+                    let expected_sha256 = self
+                        .latest_update
+                        .as_ref()
+                        .and_then(|u| u.msi_sha256.clone());
                     std::thread::spawn(move || {
                         let res = download_msi_with_progress(
                             &url,
                             msi_name.as_deref(),
                             expected_size,
+                            expected_sha256.as_deref(),
                             |prog| {
                                 let _ = ptx.send(prog);
                             },
