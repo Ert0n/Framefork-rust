@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "kde/plasma-wallpaper/**"
+      - "crates/kde-ipc/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/kde-wallpaper.yml"
   push:
     branches:
@@ -51,3 +54,16 @@ jobs:
           cmake --install build/kde-wallpaper --prefix "$RUNNER_TEMP/framefork-install"
           test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/metadata.json"
           test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/main.qml"
+
+  ipc-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Check formatting
+        run: cargo fmt -p frame-kde-ipc -- --check
+      - name: Test IPC crate
+        run: cargo test -p frame-kde-ipc --locked
+      - name: Run Clippy
+        run: cargo clippy -p frame-kde-ipc --all-targets --locked -- -D warnings
