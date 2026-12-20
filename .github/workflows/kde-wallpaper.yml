@@ -29,6 +29,10 @@ jobs:
           sudo apt-get install -y qt6-base-dev qt6-declarative-dev
       - name: Configure package
         run: cmake -S kde/plasma-wallpaper -B build/kde-wallpaper -DCMAKE_BUILD_TYPE=Release
+      - name: Build QML bridge smoke test
+        run: cmake --build build/kde-wallpaper --target framefork-kde-qml-smoke
+      - name: Verify QML extension loading
+        run: ctest --test-dir build/kde-wallpaper --output-on-failure -R kde-qml-bridge-load
       - name: Build KPackage archive
         run: cmake --build build/kde-wallpaper --target package
       - name: Validate archive and metadata
