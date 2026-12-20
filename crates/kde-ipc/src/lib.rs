@@ -11,8 +11,8 @@ mod state;
 pub mod unix;
 
 pub use protocol::{
-    Command, DaemonStatus, DisplayInfo, DisplayState, IpcRequest, IpcResponse,
-    ResponsePayload, PROTOCOL_VERSION,
+    Command, DaemonStatus, DisplayInfo, DisplayState, IpcRequest, IpcResponse, PROTOCOL_VERSION,
+    ResponsePayload,
 };
 pub use state::DaemonState;
 
@@ -39,8 +39,7 @@ mod tests {
         );
 
         let encoded = serde_json::to_vec(&request).expect("request serializes");
-        let decoded: IpcRequest =
-            serde_json::from_slice(&encoded).expect("request deserializes");
+        let decoded: IpcRequest = serde_json::from_slice(&encoded).expect("request deserializes");
 
         assert_eq!(decoded.protocol_version, PROTOCOL_VERSION);
         assert_eq!(decoded.request_id, 7);
