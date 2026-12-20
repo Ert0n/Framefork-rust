@@ -1,17 +1,28 @@
 fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
+        let out_dir = std::env::var("OUT_DIR").expect("Cargo provides OUT_DIR to build scripts");
+
+        // Compile the small Xlib macro shim, but take control of link ordering below. Arch's
+        // LLD toolchain needs the native archives after Rust rlibs that reference their symbols.
         cc::Build::new()
             .file("src/x11_helpers.c")
             .warnings(true)
+            .cargo_metadata(false)
             .compile("frame_x11_helpers");
         println!("cargo:rerun-if-changed=src/x11_helpers.c");
-        println!("cargo:rustc-link-lib=static=frame_x11_helpers");
+        println!("cargo:rerun-if-env-changed=CARGO_FEATURE_LINUX_WALLPAPER");
+        println!("cargo:rustc-link-search=native={out_dir}");
 
-        // QuickJS is only a dependency of the optional Linux scene runner, not of the
-        // standalone X11 host library/tests. Propagate its archive only when that feature
-        // is enabled, otherwise host-only tests have no rquickjs native search path.
+        // These arguments are appended to the final executable/test link line, after dependent
+        // Rust rlibs. Whole-archive ensures C/QuickJS symbols are not dropped by --as-needed.
+        println!("cargo:rustc-link-arg=-Wl,--whole-archive");
+        println!("cargo:rustc-link-arg=-lframe_x11_helpers");
+        println!("cargo:rustc-link-arg=-Wl,--no-whole-archive");
+
         if std::env::var_os("CARGO_FEATURE_LINUX_WALLPAPER").is_some() {
-            println!("cargo:rustc-link-lib=static=quickjs");
+            println!("cargo:rustc-link-arg=-Wl,--whole-archive");
+            println!("cargo:rustc-link-arg=-lquickjs");
+            println!("cargo:rustc-link-arg=-Wl,--no-whole-archive");
         }
     }
 }
