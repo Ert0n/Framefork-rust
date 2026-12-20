@@ -145,14 +145,36 @@ impl X11DesktopWindow {
         let display = NonNull::new(unsafe { XOpenDisplay(std::ptr::null()) })
             .ok_or_else(|| "could not connect to the X11 display (is DISPLAY set?)".to_string())?;
 
-        // SAFETY: display is a live connection returned by XOpenDisplay.
-        let screen = unsafe { XDefaultScreen(display.as_ptr()) };
-        // SAFETY: screen was obtained from this live display connection.
-        let root = unsafe { XRootWindow(display.as_ptr(), screen) };
-        // SAFETY: XDisplayWidth/Height query the selected screen of the live display.
-        let width = unsafe { XDisplayWidth(display.as_ptr(), screen) };
-        // SAFETY: XDisplayWidth/Height query the selected screen of the live display.
-        let height = unsafe { XDisplayHeight(display.as_ptr(), screen) };
+        // XDefaultScreen is a macro in Xlib's headers rather than an exported function.
+        // DISPLAY's optional ".screen" suffix identifies the selected screen; X11 defaults to zero.
+        let screen = std::env::var("DISPLAY")
+            .ok()
+            .and_then(|value| {
+                value
+                    .rsplit_once('.')
+                    .and_then(|(_, suffix)| suffix.parse::<c_int>().ok())
+            })
+            .unwrap_or(0);
+        // SAFETY: XScreenCount and XScreenOfDisplay query the live display connection.
+        let screen_count = unsafe { XScreenCount(display.as_ptr()) };
+        if screen < 0 || screen >= screen_count {
+            // SAFETY: display is owned by this constructor and no window exists yet.
+            unsafe { XCloseDisplay(display.as_ptr()) };
+            return Err("DISPLAY selects an unavailable X11 screen".into());
+        }
+        // SAFETY: screen lies in the range reported by XScreenCount for this display.
+        let screen_ptr = unsafe { XScreenOfDisplay(display.as_ptr(), screen) };
+        if screen_ptr.is_null() {
+            // SAFETY: display is owned by this constructor and no window exists yet.
+            unsafe { XCloseDisplay(display.as_ptr()) };
+            return Err("XScreenOfDisplay returned a null screen".into());
+        }
+        // SAFETY: These queries use the valid Xlib screen returned above.
+        let root = unsafe { XRootWindowOfScreen(screen_ptr) };
+        // SAFETY: These queries use the valid Xlib screen returned above.
+        let width = unsafe { XWidthOfScreen(screen_ptr) };
+        // SAFETY: These queries use the valid Xlib screen returned above.
+        let height = unsafe { XHeightOfScreen(screen_ptr) };
         if width <= 0 || height <= 0 {
             // SAFETY: display is owned by this constructor and no window has been created.
             unsafe { XCloseDisplay(display.as_ptr()) };
@@ -214,7 +236,8 @@ impl X11DesktopWindow {
         }
 
         let xlib_display = XlibDisplayHandle::new(Some(display), screen);
-        let xlib_window = XlibWindowHandle::new(window, visual_id);
+        let mut xlib_window = XlibWindowHandle::new(window);
+        xlib_window.visual_id = visual_id;
 
         Ok(Self {
             display,
@@ -312,14 +335,16 @@ impl X11DesktopWindow {
 impl HasWindowHandle for X11DesktopWindow {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
         // SAFETY: raw_window refers to this owned live X11 window and is stored in self.
-        Ok(unsafe { WindowHandle::borrowed(&self.raw_window) })
+        // SAFETY: The raw X11 window is owned by self and remains live for this borrow.
+        Ok(unsafe { WindowHandle::borrow_raw(self.raw_window) })
     }
 }
 
 impl HasDisplayHandle for X11DesktopWindow {
     fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
         // SAFETY: raw_display refers to this owned live X11 display connection and is stored in self.
-        Ok(unsafe { DisplayHandle::borrowed(&self.raw_display) })
+        // SAFETY: The raw X11 display connection is owned by self and remains live for this borrow.
+        Ok(unsafe { DisplayHandle::borrow_raw(self.raw_display) })
     }
 }
 
