@@ -14,14 +14,14 @@ Last reviewed: 2026-12-20.
 
 | Branch | Current status |
 |---|---|
-| `main` | Contains the merged WebView hardening and CI workflow updates. |
-| `secure-web` | Working/integration branch; contains the WebView protections and updater implementation. Needs synchronization with the latest merged PRs and final updater result. |
-| `hardened-no-web` | Contains the migration-plan document only; no browser-free application implementation is committed yet. |
-| `fix/updater-sha256` | Open draft PR #2: https://github.com/Ert0n/Framefork-rust/pull/2 |
-| `ci/variant-validation` | PR #3 merged into main. |
-| `fix/webview-protections` | PR #1 merged into main. |
+| `main` | Contains the merged WebView hardening, MSI SHA-256 updater check, and CI workflow updates. |
+| `secure-web` | Synced with the current `main` source tree in merge commit `82255a92c22843eaf869f897e645eb3cbc539316`. |
+| `hardened-no-web` | Synced with the current `main` baseline while retaining `docs/HARDENED_NO_WEB_MIGRATION.md` in merge commit `cca965467234238c5b8d9b762db146928e46e69f`. It still has no browser-free application implementation. |
+| `fix/webview-protections` | PR #1 merged. |
+| `fix/updater-sha256` | PR #2 merged. |
+| `ci/variant-validation` | PR #3 merged. |
 
-## Merged source changes
+## Merged changes
 
 ### PR #1 — WebView browser protections
 
@@ -47,10 +47,11 @@ Updated `.github/workflows/ci.yml` so Windows formatting, Clippy, and workspace 
 
 **Validation:** Windows CI passed for both the PR event and the push event, including formatting, Clippy, and workspace unit tests.
 
-## Updater SHA-256 work — PR #2, not yet merged
+### PR #2 — Updater SHA-256 verification
 
 PR: https://github.com/Ert0n/Framefork-rust/pull/2  
-Current head: `41ada1ab7ffaf82a40b4431c832bbf91c2326b1c`
+Merge commit: `44b23c912eb08e678785bde3774912b340ac1443`  
+Validated head: `41ada1ab7ffaf82a40b4431c832bbf91c2326b1c`
 
 Files changed:
 
@@ -61,7 +62,7 @@ Files changed:
 
 The updater now reads the MSI asset's `digest` field from GitHub Release metadata, requires a valid `sha256:<64 hex>` before exposing the install URL, checks the reported asset size when available, and compares the downloaded bytes' SHA-256 before saving the MSI for installation. Missing or mismatched digests fail closed. Tests cover digest parsing, absent digest metadata, and matching/mismatching bytes.
 
-A Windows Clippy run caught an incompatibility in formatting the `sha2 0.11.3` digest type. That was fixed by converting digest bytes to lowercase hexadecimal explicitly. The current head has passed formatting and Clippy; the workspace test step is still running at the time of this review. Do not mark PR #2 complete until its full Windows job succeeds.
+**Validation:** the final PR #2 Windows Actions run (#7) passed `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.
 
 **Security limitation:** this validates the installer against the SHA-256 digest returned by GitHub's Release API over HTTPS. It does not independently verify the GitHub build-provenance attestation or a publisher signature. This is not full provenance verification.
 
@@ -81,12 +82,13 @@ These files already existed in the original fork baseline and were verified on `
 
 These rules were adopted as mandatory working constraints; they were not newly added by the security patches.
 
-## Validation status and completion criteria
+## Current validation and completion criteria
 
 - PR #1: merged after all Windows CI checks passed.
+- PR #2: merged after all Windows CI checks passed, including tests for the SHA-256 verification helper.
 - PR #3: merged after Windows CI passed on both PR and push events.
-- PR #2: remains unmerged; the latest Windows CI run passed formatting and Clippy, while workspace tests were still in progress at the time of this update.
-- `hardened-no-web`: still needs the actual native UI/media migration, a Windows build, tests, and runtime checks showing no WebView2 processes.
+- New push-triggered CI runs are also executing on the post-merge `main`, `secure-web`, and `hardened-no-web` heads. These branch-level runs should finish before calling the branches fully validated.
+- `hardened-no-web`: still needs native media rendering and a native desktop UI, plus a no-WebView-specific build and runtime checks showing no WebView2 processes.
 - The updater still needs independent provenance/signature verification, or an explicit, documented decision to accept the GitHub API digest as the trust anchor.
 
 Do not mark the project finished until the remaining work is implemented, reviewed, and validated. Continue following `CONTRIBUTING.md` for every change.
