@@ -183,6 +183,7 @@ impl WebWallpaperView {
                 .with_https_scheme(true)
                 .with_initialization_script(&preload_js)
                 .with_additional_browser_args(BROWSER_ARGS)
+                // Keep wallpaper documents on the app-owned local protocol origin.
                 .with_navigation_handler(|url| url.starts_with("https://frame.localhost/"))
                 .with_custom_protocol(WALLPAPER_PROTOCOL_SCHEME.to_string(), move |_wv_id, req| {
                     serve_local_asset(&root_for_protocol, &req)
