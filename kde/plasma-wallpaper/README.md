@@ -1,54 +1,76 @@
 # Framefork KDE Plasma 6 Wallpaper
 
-Initial KDE integration for Framefork-rust. This milestone provides a native
-Plasma wallpaper package and a per-output diagnostic surface. A separate Rust
-control-plane daemon now exists, but this QML package does not yet connect to it
-or display frames from the Rust renderer.
+KDE Plasma 6 wallpaper package for Framefork-rust. Plasma owns the desktop
+surface; a small Qt 6 QML extension connects each wallpaper instance to the
+Rust control-plane daemon through a local Unix-domain socket.
 
-## Scope
+## Current integration
 
-- Plasma 6 wallpaper package (Plasma/Wallpaper).
-- QML WallpaperItem entry point.
-- Per-wallpaper-instance output diagnostics using Qt Screen attached
-  properties: output name, pixel size, virtual desktop origin and device scale.
+- Plasma 6 `Plasma/Wallpaper` package and QML `WallpaperItem`.
+- Compiled Qt 6 QML extension plugin (`contents/ui/bridge`) exposing the
+  `DaemonClient` type.
+- Versioned JSON control requests over the private local daemon socket.
+- Automatic hello/reconnect attempts and per-output register/update requests.
+- Physical output dimensions are calculated from Qt's device-independent
+  screen size multiplied by its device-pixel ratio.
 - CMake packaging and install rules.
 
-Plasma owns the desktop surface. The shared Framefork Rust engine remains
-responsible for scenes, animation, audio analysis and rendering. The versioned
-control protocol and local Unix-socket daemon are implemented in
-crates/kde-ipc. The QML-to-daemon adapter and GPU frame transport remain future
-work.
+The bridge currently supports hello, display registration/unregistration,
+wallpaper selection, pause state, master volume and status requests. The daemon
+must be started separately; this package does not launch or supervise it yet.
+
+The daemon stores desired state only. It does **not** render wallpapers, open
+PipeWire, or transport GPU frames. The QML surface remains a diagnostic
+placeholder until the shared Rust renderer and frame transport are connected.
 
 ## Requirements
 
 - KDE Plasma 6
-- Qt 6 QML runtime
+- Qt 6.4 or newer development/runtime packages
 - CMake 3.16 or newer
-- kpackagetool6
+- Rust toolchain for the control daemon
+- `kpackagetool6`
 
-The plugin uses Plasma-provided QML imports at runtime and does not add a Qt
-or KDE dependency to the Rust workspace.
+On Debian/Ubuntu, the Qt build dependencies are:
 
-## Build package
+    sudo apt install qt6-base-dev qt6-declarative-dev
+
+The Qt plugin is separate from the Rust workspace and does not add Qt
+dependencies to the Rust crates.
+
+## Build the package
 
 From the repository root:
 
-    cmake -S kde/plasma-wallpaper -B build/kde-wallpaper
+    cmake -S kde/plasma-wallpaper -B build/kde-wallpaper -DCMAKE_BUILD_TYPE=Release
     cmake --build build/kde-wallpaper --target package
 
 The archive is created at:
 
     build/kde-wallpaper/framefork-kde-wallpaper.zip
 
-The ZIP has KPackage's expected root layout: metadata.json and contents/.
+The ZIP has KPackage's expected root layout: `metadata.json` and
+`contents/`. It includes the compiled QML extension at
+`contents/ui/bridge/libframeforkkdebridge.so`.
 
-## Install for the current user
+## Start the daemon and install
+
+In a terminal, start the Rust control daemon:
+
+    cargo run -p frame-kde-ipc --bin framefork-kde-daemon
+
+It listens by default at:
+
+    $XDG_RUNTIME_DIR/framefork/daemon.sock
+
+Install the wallpaper package for the current user:
 
     kpackagetool6 --type Plasma/Wallpaper --install \
       build/kde-wallpaper/framefork-kde-wallpaper.zip
 
 Then open Desktop and Wallpaper → Wallpaper Type → Framefork in Plasma's
-desktop configuration.
+desktop configuration. The wallpaper instance should report its display to the
+daemon; the QML surface indicates whether the control socket is reachable.
 
 To remove the package:
 
@@ -59,20 +81,19 @@ or log out and back in.
 
 ## Validation
 
-1. Select Framefork as the wallpaper on a single display.
-2. Confirm that the diagnostic gradient and FRAMEFORK label are visible.
-3. On a multi-monitor setup, assign Framefork to each display.
-4. Confirm each instance prints its own output name, resolution, scale and
-   virtual desktop origin to the Plasma log.
+CI compiles the Qt extension, builds the KPackage ZIP, checks the QML module
+files, and validates the install tree. The Rust IPC job runs formatting,
+unit tests and Clippy.
 
-Useful log command:
+A real Plasma session is still required to validate QML plugin discovery,
+wallpaper loading and multi-monitor hotplug behaviour. Useful logs:
 
     journalctl --user -f | grep -i '\[Framefork\]'
 
-## Next steps
+## Remaining integration work
 
-1. Add a Qt/QML bridge that sends per-output lifecycle and settings commands to the Unix socket.
-2. Add daemon supervision and reconnect handling for Plasma wallpaper instances.
-3. Connect an off-screen wgpu render target to the shared Rust scene renderer.
-4. Add shared-memory frame transport, then evaluate DMA-BUF.
-5. Connect PipeWire capture and the shared audio spectrum analyzer.
+1. Add daemon supervision and a user service so the daemon starts with the session.
+2. Connect an off-screen wgpu render target to the shared Rust scene renderer.
+3. Add shared-memory frame transport, then evaluate DMA-BUF.
+4. Connect PipeWire capture and the shared audio spectrum analyzer.
+5. Add reliable display leases/cleanup when a Plasma wallpaper instance is destroyed.
