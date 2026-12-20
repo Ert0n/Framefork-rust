@@ -769,10 +769,10 @@ mod tests {
 
     #[test]
     fn portable_path_rebase_updates_internal_assets_and_normalized_keys() {
-        let old_root = Path::new(r"E:\\Framefork\\data");
-        let new_root = Path::new(r"F:\\Framefork\\data");
+        let old_root = Path::new(r"E:\Framefork\data");
+        let new_root = Path::new(r"F:\Framefork\data");
         let internal = old_root.join("downloads").join("wallpaper");
-        let external = PathBuf::from(r"C:\\Steam\\workshop");
+        let external = PathBuf::from(r"C:\Steam\workshop");
 
         let mut cfg = AppSettings::default();
         cfg.set_monitor_wallpaper("default", internal.clone());
