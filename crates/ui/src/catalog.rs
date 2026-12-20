@@ -64,7 +64,7 @@ pub fn list_free_catalog(installed_ids: &BTreeSet<String>) -> Vec<CatalogItem> {
         .collect()
 }
 
-/// Installs a Free Open Catalog wallpaper by `id` into `%LOCALAPPDATA%\frame-rust\catalog\<id>`
+/// Installs a Free Open Catalog wallpaper by id into the application data directory.
 /// and returns the installed folder path (containing `project.json`, `index.html`, `preview.svg`).
 pub fn install_catalog_wallpaper(id: &str) -> Result<(PathBuf, String), String> {
     let spec = BUILTIN_SPECS
