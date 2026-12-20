@@ -108,8 +108,8 @@ wallpaper loading and multi-monitor hotplug behaviour. Useful logs:
 
 ## Remaining integration work
 
-1. Add explicit daemon lifecycle/health handling and display leases for wallpaper-instance teardown.
+1. Add reliable display leases/cleanup when a Plasma wallpaper instance is destroyed.
 2. Connect an off-screen wgpu render target to the shared Rust scene renderer.
 3. Add shared-memory frame transport, then evaluate DMA-BUF.
 4. Connect PipeWire capture and the shared audio spectrum analyzer.
-5. Add reliable display leases/cleanup when a Plasma wallpaper instance is destroyed.
+5. Validate package discovery and multi-monitor hotplug in a real Plasma 6 session.
