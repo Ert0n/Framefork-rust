@@ -36,13 +36,14 @@ unsafe extern "C" {
     fn XInitThreads() -> c_int;
     fn XOpenDisplay(display_name: *const c_char) -> *mut Display;
     fn XCloseDisplay(display: *mut Display) -> c_int;
-    fn XScreenCount(display: *mut Display) -> c_int;
-    fn XScreenOfDisplay(display: *mut Display, screen: c_int) -> *mut c_void;
-    fn XRootWindowOfScreen(screen: *mut c_void) -> Window;
-    fn XWidthOfScreen(screen: *mut c_void) -> c_int;
-    fn XHeightOfScreen(screen: *mut c_void) -> c_int;
-    fn XDefaultVisualOfScreen(screen: *mut c_void) -> *mut Visual;
-    fn XVisualIDFromVisual(visual: *mut Visual) -> c_ulong;
+    fn frame_x11_get_screen_info(
+        display: *mut Display,
+        screen_out: *mut c_int,
+        root_out: *mut Window,
+        width_out: *mut c_int,
+        height_out: *mut c_int,
+        visual_id_out: *mut c_ulong,
+    );
     fn XCreateSimpleWindow(
         display: *mut Display,
         parent: Window,
@@ -145,51 +146,28 @@ impl X11DesktopWindow {
         let display = NonNull::new(unsafe { XOpenDisplay(std::ptr::null()) })
             .ok_or_else(|| "could not connect to the X11 display (is DISPLAY set?)".to_string())?;
 
-        // XDefaultScreen is a macro in Xlib's headers rather than an exported function.
-        // DISPLAY's optional ".screen" suffix identifies the selected screen; X11 defaults to zero.
-        let screen = std::env::var("DISPLAY")
-            .ok()
-            .and_then(|value| {
-                value
-                    .rsplit_once('.')
-                    .and_then(|(_, suffix)| suffix.parse::<c_int>().ok())
-            })
-            .unwrap_or(0);
-        // SAFETY: XScreenCount and XScreenOfDisplay query the live display connection.
-        let screen_count = unsafe { XScreenCount(display.as_ptr()) };
-        if screen < 0 || screen >= screen_count {
-            // SAFETY: display is owned by this constructor and no window exists yet.
-            unsafe { XCloseDisplay(display.as_ptr()) };
-            return Err("DISPLAY selects an unavailable X11 screen".into());
+        let mut screen = 0;
+        let mut root = 0;
+        let mut width = 0;
+        let mut height = 0;
+        let mut visual_id = 0;
+        // SAFETY: display is a live Xlib Display returned by XOpenDisplay and all output
+        // pointers refer to initialized, writable local variables.
+        unsafe {
+            frame_x11_get_screen_info(
+                display.as_ptr(),
+                &mut screen,
+                &mut root,
+                &mut width,
+                &mut height,
+                &mut visual_id,
+            );
         }
-        // SAFETY: screen lies in the range reported by XScreenCount for this display.
-        let screen_ptr = unsafe { XScreenOfDisplay(display.as_ptr(), screen) };
-        if screen_ptr.is_null() {
-            // SAFETY: display is owned by this constructor and no window exists yet.
-            unsafe { XCloseDisplay(display.as_ptr()) };
-            return Err("XScreenOfDisplay returned a null screen".into());
-        }
-        // SAFETY: These queries use the valid Xlib screen returned above.
-        let root = unsafe { XRootWindowOfScreen(screen_ptr) };
-        // SAFETY: These queries use the valid Xlib screen returned above.
-        let width = unsafe { XWidthOfScreen(screen_ptr) };
-        // SAFETY: These queries use the valid Xlib screen returned above.
-        let height = unsafe { XHeightOfScreen(screen_ptr) };
         if width <= 0 || height <= 0 {
             // SAFETY: display is owned by this constructor and no window has been created.
             unsafe { XCloseDisplay(display.as_ptr()) };
             return Err("X11 reported an invalid root-screen size".into());
         }
-
-        // SAFETY: XDefaultVisualOfScreen returns the default visual for this valid Xlib screen.
-        let visual = unsafe { XDefaultVisualOfScreen(screen_ptr) };
-        if visual.is_null() {
-            // SAFETY: display is owned by this constructor and no window has been created.
-            unsafe { XCloseDisplay(display.as_ptr()) };
-            return Err("X11 did not provide a default visual".into());
-        }
-        // SAFETY: visual is the valid default visual returned above.
-        let visual_id = unsafe { XVisualIDFromVisual(visual) };
 
         // Create the window unmapped so EWMH desktop properties can be installed before it appears.
         // SAFETY: root belongs to display; dimensions are positive and fit in c_uint.
