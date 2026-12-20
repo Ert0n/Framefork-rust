@@ -87,6 +87,9 @@ jobs:
             -arch x64 `
             -o "$msiOut"
 
+          # Mark only the portable archive as portable. The MSI was already built above,
+          # so installed builds continue to use normal per-user Windows data locations.
+          Set-Content -Path "dist/stage/portable.mode" -Value "frame-rust portable data mode"
           $zipOut = "dist/frame-rust-$tag-win64-portable.zip"
           Compress-Archive -Path dist/stage/* -DestinationPath "$zipOut" -Force
 
