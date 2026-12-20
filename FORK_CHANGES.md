@@ -1,55 +1,75 @@
 # Fork Change Log
 
-This document records the repository-management and source changes made in the **Ert0n/Framefork-rust** fork. It is a factual status log, not a claim that the security work is complete.
+This document records repository administration, source changes, review branches, and verified work status for **Ert0n/Framefork-rust**. It does not claim that the security project is finished.
 
 Last reviewed: 2026-12-20.
 
 ## Repository
 
-- Fork of the upstream repository: [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust).
-- The fork was renamed to **Framefork-rust**: [Ert0n/Framefork-rust](https://github.com/Ert0n/Framefork-rust).
-- The upstream repository was not modified by this work.
-- No pull request has been opened or merged as part of these changes.
+- Forked from [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust).
+- Renamed to **[Ert0n/Framefork-rust](https://github.com/Ert0n/Framefork-rust)**.
+- The upstream repository was not modified.
+- No pull request described here has been merged.
 
-## Branches
+## Branches and review status
 
-| Branch | Current state |
+| Branch | Current status |
 |---|---|
-| `main` | Remains at the fork's original baseline commit `2367a03496f5e2f7be0f8fccc7ed12a06beae5a1`. |
-| `secure-web` | Contains one follow-up commit, `b9afa7cfdd13c202206cea14085eae3f87fc064f`, based on the same baseline. |
-| `hardened-no-web` | Created from the original baseline; no source changes have been committed to it yet. |
+| `main` | Documentation-only fork log commit `d546a280ef0ea0d71db24d0b55b2d56885b4dcc4` on top of the original fork baseline. No security source changes merged. |
+| `secure-web` | Integration branch at `78302d7d40bc0addf6b2a129784dfcb8bed4b194`; contains the WebView and updater work listed below. Not merged. |
+| `hardened-no-web` | Contains the migration-plan document `docs/HARDENED_NO_WEB_MIGRATION.md` (commit `dbbd9c91cfca93c02db83286afd31448f48dfc3b`). No no-WebView source implementation is committed. |
+| `fix/webview-protections` | Draft PR #1, focused on WebView browser protections: https://github.com/Ert0n/Framefork-rust/pull/1 |
+| `fix/updater-sha256` | Draft PR #2, focused on MSI digest verification: https://github.com/Ert0n/Framefork-rust/pull/2 |
 
-## Source change committed so far
+## Security source changes on `secure-web`
 
-### `secure-web` — `crates/ui/src/app.rs`
+### WebView protections
 
-Commit: `b9afa7cfdd13c202206cea14085eae3f87fc064f`
+The following three files were changed:
 
-The commit makes these changes to the desktop UI WebView configuration:
+- `crates/ui/src/app.rs`: removes the arguments that disabled SmartScreen and client-side phishing detection in the desktop UI WebView; limits top-level navigation to `https://frameui.localhost/`.
+- `crates/web/src/host.rs`: restores those protections in Wallpaper Engine WebViews; limits top-level navigation to `https://frame.localhost/`.
+- `crates/web/src/media_host.rs`: restores those protections in the local media WebView; limits top-level navigation to `https://framemedia.localhost/`.
 
-1. Removes `msSmartScreenProtection` from the UI WebView's `--disable-features` argument list.
-2. Removes `--disable-client-side-phishing-detection` from the UI WebView arguments.
-3. Adds a Wry navigation handler that allows navigation only to URLs beginning with `https://frameui.localhost/`.
+The navigation handlers constrain top-level navigation. They are not a complete subresource/network allowlist, and they do not prevent web wallpapers from requesting external resources.
 
-**Important limitation:** this is a partial hardening change, not a complete WebView security fix. The corresponding browser arguments in `crates/web/src/host.rs` and `crates/web/src/media_host.rs` have not yet been changed. The updater in `crates/ui/src/updater.rs` has not yet been changed to verify the downloaded installer's published digest or provenance. The source change has not been recorded here as passing a Windows build or test run.
+### MSI updater integrity
 
-## Existing project rules — inherited, not newly added here
+Files changed:
 
-The following files already existed in the fork's baseline and contain the project's working rules:
+- `crates/ui/src/updater.rs`
+- `crates/ui/src/app.rs`
+- `crates/ui/Cargo.toml`
+- `Cargo.lock`
 
-- `CONTRIBUTING.md` — clean-room implementation only; no GPL code copying or third-party binary patching; no committing copyrighted Wallpaper Engine / Workshop assets or proprietary SDK binaries; explain every `unsafe` block with a `// SAFETY:` comment; use RAII for Win32/COM resources; keep pull requests focused and include before/after screenshots for visual changes when possible.
-- `.gitignore` — excludes local test fixtures and generated outputs, among other local-only or build artifacts.
-- `Cargo.toml` — declares `MIT OR Apache-2.0` and enables Clippy's `undocumented_unsafe_blocks = "deny"` lint.
+The updater now reads the MSI asset's `digest` field from GitHub Release metadata, requires a valid `sha256:<64 hex>` value before exposing the install URL, checks the reported asset size when available, and compares the downloaded bytes' SHA-256 before saving the MSI for installation. Missing or mismatched digests fail closed. Parser and hash-check tests were added.
 
-These baseline files are present on `main`, `secure-web`, and `hardened-no-web`. They were checked and adopted as mandatory working rules; they are not represented as new code changes made by this fork.
+**Security limitation:** this validates the file against the SHA-256 digest returned by GitHub's Release API over HTTPS. It does not yet independently verify the GitHub build-provenance attestation or a publisher signature. Do not describe it as full provenance verification.
 
-## Work not yet completed
+## No-WebView migration plan
 
-- Finish the `secure-web` hardening consistently across the UI WebView and wallpaper/media WebViews.
-- Implement updater verification of the release asset digest, and evaluate independent provenance/signature verification before launching an installer.
-- Build and test the Windows workspace after each focused change; record the actual CI results.
-- Design and implement the `hardened-no-web` variant. Removing WebView2 is an architectural change because the current desktop UI and some wallpaper/media paths depend on it; the branch is not yet a completed no-WebView build.
+The baseline was inspected and the removal scope documented in [`docs/HARDENED_NO_WEB_MIGRATION.md`](https://github.com/Ert0n/Framefork-rust/blob/hardened-no-web/docs/HARDENED_NO_WEB_MIGRATION.md).
 
-## Change-control commitments
+The key finding is that WebView2 is used not only for HTML wallpapers: it also hosts the main desktop UI and the built-in local video/image fallback. The existing native libmpv/D3D11 renderer is a potential video path, but native image rendering and a complete non-browser desktop UI still need to be implemented. The no-WebView branch is therefore not complete.
 
-All future work in this fork must follow `CONTRIBUTING.md`: use clean-room implementations, do not add copyrighted or proprietary assets, document `unsafe` invariants, manage Win32/COM handles with RAII, and keep each pull request focused. Do not describe a change as complete until the relevant source changes have been read back and the applicable build/tests have actually passed.
+## Existing contribution rules — inherited from the baseline
+
+These files already existed in the original fork baseline and were verified on `main`, `secure-web`, and `hardened-no-web`:
+
+- `CONTRIBUTING.md`: clean-room implementation only; no copying/porting GPL code or patching third-party binaries; no committing copyrighted Wallpaper Engine/Workshop content or proprietary SDK binaries; every `unsafe` block must include a `// SAFETY:` explanation; Win32/COM resources should use RAII; focused pull requests and before/after screenshots for visual changes.
+- `.gitignore`: excludes local fixtures and generated outputs.
+- `Cargo.toml`: declares `MIT OR Apache-2.0` and denies undocumented unsafe blocks through Clippy.
+
+These rules were adopted as mandatory working constraints; they were not newly added by the security patches.
+
+## Validation status
+
+- Source files were read back from GitHub after commits.
+- The latest-release API was checked and the current MSI asset exposes a SHA-256 digest.
+- The GitHub CI workflow is present and marked active.
+- **No GitHub Actions workflow runs or check-runs were returned for the two draft PRs at the time of this review.** Therefore formatting, Clippy, tests, and Windows build are not yet confirmed as passing.
+- Neither draft PR has been merged.
+
+## Completion requirements
+
+Do not mark the project finished until the focused PRs pass Windows CI, the MSI provenance/signature gap is addressed or explicitly accepted, and the `hardened-no-web` branch has an actual browser-free implementation that builds and passes runtime smoke tests. Continue following `CONTRIBUTING.md` for every change.
