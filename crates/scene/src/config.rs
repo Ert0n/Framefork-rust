@@ -264,6 +264,53 @@ pub fn app_data_dir() -> PathBuf {
     base.join("frame-rust")
 }
 
+fn rebase_portable_path(path: &mut PathBuf, old_root: &Path, new_root: &Path) {
+    let path_text = path.to_string_lossy().replace('\\', "/");
+    let old_text = old_root.to_string_lossy().replace('\\', "/");
+    let path_lower = path_text.to_ascii_lowercase();
+    let old_lower = old_text.trim_end_matches('/').to_ascii_lowercase();
+
+    if path_lower == old_lower {
+        *path = new_root.to_path_buf();
+    } else if let Some(suffix) = path_lower.strip_prefix(&format!("{old_lower}/")) {
+        *path = new_root.join(suffix);
+    }
+}
+
+fn rebase_portable_key(key: &str, old_root: &Path, new_root: &Path) -> String {
+    let key_normalized = key.replace('\\', "/").to_ascii_lowercase();
+    let old_normalized = old_root
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+    let new_normalized = new_root
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+
+    if key_normalized == old_normalized {
+        new_normalized
+    } else if let Some(suffix) = key_normalized.strip_prefix(&format!("{old_normalized}/")) {
+        format!("{new_normalized}/{suffix}")
+    } else {
+        key.to_string()
+    }
+}
+
+fn rebase_portable_map_keys<T>(
+    map: &mut BTreeMap<String, T>,
+    old_root: &Path,
+    new_root: &Path,
+) {
+    let mut rebased = BTreeMap::new();
+    for (key, value) in std::mem::take(map) {
+        rebased.insert(rebase_portable_key(&key, old_root, new_root), value);
+    }
+    *map = rebased;
+}
+
 impl AppSettings {
     /// Returns the default config path (portable data folder or per-user Windows AppData). (`%APPDATA%\frame-rust\settings.json`).
     #[must_use]
@@ -282,6 +329,41 @@ impl AppSettings {
                 .join("settings.json");
         }
         PathBuf::from("frame-rust-settings.json")
+    }
+
+    /// Rewrites settings paths that point inside a portable data folder after that folder moves.
+    ///
+    /// Paths outside the old portable data directory (for example Steam Workshop folders) remain
+    /// unchanged. Normalized wallpaper keys are rebased alongside their path-valued counterparts.
+    pub fn rebase_portable_paths(&mut self, old_root: &Path, new_root: &Path) {
+        if old_root == new_root {
+            return;
+        }
+
+        if let Some(path) = self.we_assets_override.as_mut() {
+            rebase_portable_path(path, old_root, new_root);
+        }
+        for path in &mut self.extra_library_dirs {
+            rebase_portable_path(path, old_root, new_root);
+        }
+        for path in &mut self.imported_wallpapers {
+            rebase_portable_path(path, old_root, new_root);
+        }
+        for assignment in self.monitors.values_mut() {
+            rebase_portable_path(&mut assignment.wallpaper_path, old_root, new_root);
+        }
+
+        for key in &mut self.favorites {
+            *key = rebase_portable_key(key, old_root, new_root);
+        }
+        rebase_portable_map_keys(&mut self.wallpaper_properties, old_root, new_root);
+        rebase_portable_map_keys(&mut self.wallpaper_audio, old_root, new_root);
+        rebase_portable_map_keys(&mut self.wallpaper_display, old_root, new_root);
+        for playlist in &mut self.playlists {
+            for key in &mut playlist.items {
+                *key = rebase_portable_key(key, old_root, new_root);
+            }
+        }
     }
 
     /// Loads settings from `path`, returning [`Self::default`] if the file does not exist yet.
