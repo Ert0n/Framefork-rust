@@ -94,10 +94,10 @@ pub struct GpuContext {
 impl GpuContext {
     /// Creates a `wgpu::Instance` using DX12 on Windows and Vulkan on non-Windows targets.
     #[must_use]
-    pub fn create_instance(config: GpuContextConfig) -> wgpu::Instance {
+    pub fn create_instance(_config: GpuContextConfig) -> wgpu::Instance {
         #[cfg(windows)]
-        let mut backend_options = {
-            let presentation_system = match config.dx12_presentation {
+        let backend_options = {
+            let presentation_system = match _config.dx12_presentation {
                 Dx12PresentationMode::DirectCompositionVisual => {
                     wgpu::Dx12SwapchainKind::DxgiFromVisual
                 }
@@ -111,7 +111,7 @@ impl GpuContext {
         let backend_options = wgpu::BackendOptions::default();
 
         #[cfg(windows)]
-        let backends = match config.backend {
+        let backends = match _config.backend {
             GraphicsBackendPreference::Dx12 => wgpu::Backends::DX12,
             GraphicsBackendPreference::Vulkan => wgpu::Backends::VULKAN,
             GraphicsBackendPreference::Dx12WithVulkanFallback => {
