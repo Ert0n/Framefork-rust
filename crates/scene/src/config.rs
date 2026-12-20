@@ -303,11 +303,7 @@ fn rebase_portable_key(key: &str, old_root: &Path, new_root: &Path) -> String {
     }
 }
 
-fn rebase_portable_map_keys<T>(
-    map: &mut BTreeMap<String, T>,
-    old_root: &Path,
-    new_root: &Path,
-) {
+fn rebase_portable_map_keys<T>(map: &mut BTreeMap<String, T>, old_root: &Path, new_root: &Path) {
     let mut rebased = BTreeMap::new();
     for (key, value) in std::mem::take(map) {
         rebased.insert(rebase_portable_key(&key, old_root, new_root), value);
