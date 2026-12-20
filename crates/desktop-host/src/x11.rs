@@ -17,7 +17,6 @@ use raw_window_handle::{
 type Display = c_void;
 type Window = c_ulong;
 type Atom = c_ulong;
-type Visual = c_void;
 
 const PROP_MODE_REPLACE: c_int = 0;
 const XA_ATOM: Atom = 4;
