@@ -151,11 +151,11 @@ impl UiSession {
         let mut web_context = WebContext::new(Some(data_dir));
 
         let ui_browser_args = "\
-            --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,OptimizationHints,MediaRouter,BackForwardCache,Prerender2,PaintHolding,SpareRendererForSitePerProcess,LensOverlay,msEdgeSidebarV2,msEdgeMiniMenu,msEdgeWorkspaces,msEdgeShopping \
+            --disable-features=msWebOOUI,msPdfOOUI,Translate,OptimizationHints,MediaRouter,BackForwardCache,Prerender2,PaintHolding,SpareRendererForSitePerProcess,LensOverlay,msEdgeSidebarV2,msEdgeMiniMenu,msEdgeWorkspaces,msEdgeShopping \
             --no-first-run \
             --no-default-browser-check \
             --disable-domain-reliability \
-            --disable-client-side-phishing-detection \
+            \
             --disable-breakpad \
             --disable-background-networking \
             --disable-component-update \
@@ -184,6 +184,7 @@ impl UiSession {
             .with_theme(Theme::Dark)
             .with_https_scheme(true)
             .with_additional_browser_args(ui_browser_args)
+            .with_navigation_handler(|url| url.starts_with("https://frameui.localhost/"))
             .with_custom_protocol(UI_PROTOCOL_SCHEME.to_string(), move |_id, req| {
                 serve_ui_request(&previews, &req)
             })
