@@ -34,7 +34,7 @@ pub struct CatalogItem {
     pub installed: bool,
 }
 
-/// Returns the local directory where 1-click Free Catalog wallpapers are installed
+/// Returns the local directory where 1-click Free Catalog wallpapers are installed.
 /// (`%LOCALAPPDATA%\frame-rust\catalog`).
 #[must_use]
 pub fn catalog_install_root() -> PathBuf {
