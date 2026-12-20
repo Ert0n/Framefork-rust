@@ -35,7 +35,7 @@
 
 Extract the portable ZIP to a writable folder or USB drive and run `frame-rust.exe`; no MSI installation is needed. The portable archive includes a `portable.mode` marker, so the app automatically creates a `data/` folder beside the executable and stores settings, imported/downloaded wallpapers, catalog content, WebView2 profiles, logs, and shader cache there. The folder can be moved to another directory or drive; saved paths inside the portable data folder are rebased on next launch.
 
-Portable mode does not register Windows auto-start and does not apply MSI updates. Use the latest portable ZIP for updates and keep a backup of the `data/` folder. The portable folder must be writable. You can also force this mode when launching a build manually with `--portable`.
+Portable mode does not register Windows auto-start and does not apply MSI updates. Use the latest portable ZIP for updates and keep a backup of the data/ folder. The portable folder must be writable and the system WebView2 Runtime must be available. You can also force this mode when launching a build manually with --portable.
 
 | Content Type | Wallpaper Engine / Steam Required? |
 | --- | --- |
