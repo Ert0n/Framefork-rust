@@ -23,6 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install Qt 6 development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-declarative-dev
       - name: Configure package
         run: cmake -S kde/plasma-wallpaper -B build/kde-wallpaper -DCMAKE_BUILD_TYPE=Release
       - name: Build KPackage archive
@@ -42,6 +46,8 @@ jobs:
               required = {
                   "metadata.json",
                   "contents/ui/main.qml",
+                  "contents/ui/bridge/qmldir",
+                  "contents/ui/bridge/libframeforkkdebridge.so",
               }
               missing = required - names
               assert not missing, f"missing KPackage entries: {sorted(missing)}"
@@ -51,12 +57,19 @@ jobs:
               metadata = json.loads(package.read("metadata.json"))
               assert metadata["KPackageStructure"] == "Plasma/Wallpaper"
               assert metadata["KPlugin"]["Id"] == "org.framefork.kde"
+              qmldir = package.read("contents/ui/bridge/qmldir").decode()
+              assert "plugin frameforkkdebridge" in qmldir
+              qml = package.read("contents/ui/main.qml").decode()
+              assert 'import "bridge" as FrameforkBridge' in qml
+              assert "daemon.registerDisplay(" in qml
           PY
       - name: Validate install tree
         run: |
           cmake --install build/kde-wallpaper --prefix "$RUNNER_TEMP/framefork-install"
           test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/metadata.json"
           test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/main.qml"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/bridge/qmldir"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/bridge/libframeforkkdebridge.so"
 
   ipc-tests:
     runs-on: ubuntu-latest
