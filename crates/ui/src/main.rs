@@ -11,16 +11,13 @@ use frame_ui::{UiApp, UiAppConfig};
 
 #[cfg(not(debug_assertions))]
 fn attach_parent_console_if_cli(args: &[String]) {
-    if args
-        .iter()
-        .any(|a| {
-            a == "--help"
-                || a == "-h"
-                || a == "--portable"
-                || a == "--probe-workshop"
-                || a == "--probe-sources"
-        })
-    {
+    if args.iter().any(|a| {
+        a == "--help"
+            || a == "-h"
+            || a == "--portable"
+            || a == "--probe-workshop"
+            || a == "--probe-sources"
+    }) {
         // SAFETY: `AttachConsole(ATTACH_PARENT_PROCESS)` only attaches to an already-existing
         // parent terminal when CLI flags are explicitly passed; it never creates a new CMD window.
         unsafe {
