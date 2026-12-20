@@ -11,10 +11,9 @@ use std::time::{Duration, Instant};
 
 use frame_audio::{AudioSpectrumSnapshot, SceneSoundPlayer};
 use frame_render::{
-    GpuContext, GpuContextConfig, SceneAssetSource, SceneMonitorSurface, SceneQualityConfig,
-    SceneRenderer,
+    GpuContext, GpuContextConfig, SceneAlignment, SceneAssetSource, SceneMonitorSurface,
+    SceneQualityConfig, SceneRenderer,
 };
-use frame_scene::SceneAlignment;
 use frame_desktop_host::x11::X11DesktopWindow;
 
 fn value_after(args: &[String], flag: &str) -> Option<String> {
