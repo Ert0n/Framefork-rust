@@ -208,6 +208,7 @@ pub fn trim_webview_children_working_sets() {
         let _ = CloseHandle(snap);
     }
 
+    // SAFETY: GetCurrentProcessId is a read-only Win32 query.
     let self_pid = unsafe { GetCurrentProcessId() };
     let mut frontier: Vec<u32> = rows
         .iter()
