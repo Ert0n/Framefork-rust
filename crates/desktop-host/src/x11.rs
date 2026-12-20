@@ -68,7 +68,7 @@ unsafe extern "C" {
     fn XDestroyWindow(display: *mut Display, window: Window) -> c_int;
 }
 
-#[link(name = "frame_x11_helpers", kind = "static")]
+#[link(name = "frame_x11_helpers", kind = "static", modifiers = "+whole-archive")]
 unsafe extern "C" {
     fn frame_x11_get_screen_info(
         display: *mut Display,
