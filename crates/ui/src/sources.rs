@@ -5,7 +5,7 @@
 //! 3. **Wikimedia Commons Loops** (`commons.wikimedia.org/w/api.php`) — CC0 / Public Domain / CC-BY
 //!    looped videos & timelapses with automatic author and license attribution.
 //!
-//! Downloads are stored cleanly under `%LOCALAPPDATA%\frame-rust\downloads\<source>-<id>\` with a
+//! Downloads are stored cleanly under the application data directory's downloads folder with a
 //! valid `project.json` + `preview.jpg` so they behave identically to installed wallpapers.
 
 use std::collections::BTreeSet;
