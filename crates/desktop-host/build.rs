@@ -5,10 +5,13 @@ fn main() {
             .warnings(true)
             .compile("frame_x11_helpers");
         println!("cargo:rerun-if-changed=src/x11_helpers.c");
-
-        // Explicitly propagate native static archives to the final executable. This avoids
-        // relying on transitive native-link metadata from rquickjs-sys on strict linkers (LLD).
         println!("cargo:rustc-link-lib=static=frame_x11_helpers");
-        println!("cargo:rustc-link-lib=static=quickjs");
+
+        // QuickJS is only a dependency of the optional Linux scene runner, not of the
+        // standalone X11 host library/tests. Propagate its archive only when that feature
+        // is enabled, otherwise host-only tests have no rquickjs native search path.
+        if std::env::var_os("CARGO_FEATURE_LINUX_WALLPAPER").is_some() {
+            println!("cargo:rustc-link-lib=static=quickjs");
+        }
     }
 }
