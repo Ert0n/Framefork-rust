@@ -183,7 +183,7 @@ pub fn parse_github_release_json(json: &str, current_version: &str) -> UpdateChe
                 msi_url: None,
                 msi_name: None,
                 msi_size_bytes: None,
-            msi_sha256: None,
+                msi_sha256: None,
                 release_url: Some(format!(
                     "https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases"
                 )),
