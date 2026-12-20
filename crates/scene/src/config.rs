@@ -768,6 +768,46 @@ mod tests {
     }
 
     #[test]
+    fn portable_path_rebase_updates_internal_assets_and_normalized_keys() {
+        let old_root = Path::new(r"E:\\Framefork\\data");
+        let new_root = Path::new(r"F:\\Framefork\\data");
+        let internal = old_root.join("downloads").join("wallpaper");
+        let external = PathBuf::from(r"C:\\Steam\\workshop");
+
+        let mut cfg = AppSettings::default();
+        cfg.set_monitor_wallpaper("default", internal.clone());
+        cfg.imported_wallpapers.push(internal.clone());
+        cfg.extra_library_dirs.push(external.clone());
+        cfg.we_assets_override = Some(old_root.join("we-assets"));
+        cfg.favorites.push(normalize_wallpaper_key(&internal));
+        cfg.set_audio_override_for_path(&internal, true, Some(40));
+        cfg.set_display_override_for_path(&internal, "contain", 1.25);
+        cfg.wallpaper_properties.insert(
+            normalize_wallpaper_key(&internal),
+            BTreeMap::from([("clock".to_string(), Value::Bool(true))]),
+        );
+        cfg.playlists.push(NamedPlaylist {
+            id: "portable".to_string(),
+            name: "Portable".to_string(),
+            items: vec![normalize_wallpaper_key(&internal)],
+        });
+
+        cfg.rebase_portable_paths(old_root, new_root);
+
+        let expected = new_root.join("downloads").join("wallpaper");
+        let expected_key = normalize_wallpaper_key(&expected);
+        assert_eq!(cfg.monitors["default"].wallpaper_path, expected);
+        assert_eq!(cfg.imported_wallpapers[0], expected);
+        assert_eq!(cfg.extra_library_dirs[0], external);
+        assert_eq!(cfg.we_assets_override, Some(new_root.join("we-assets")));
+        assert_eq!(cfg.favorites, vec![expected_key.clone()]);
+        assert!(cfg.wallpaper_audio.contains_key(&expected_key));
+        assert!(cfg.wallpaper_display.contains_key(&expected_key));
+        assert!(cfg.wallpaper_properties.contains_key(&expected_key));
+        assert_eq!(cfg.playlists[0].items, vec![expected_key]);
+    }
+
+    #[test]
     fn per_wallpaper_audio_override_merges_with_global_settings() {
         let mut cfg = AppSettings {
             master_volume: 80,
