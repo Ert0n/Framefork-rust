@@ -62,7 +62,7 @@ pub struct UiAppConfig {
     pub auto_resume: bool,
     /// Optional time limit in seconds (useful for automated smoke tests).
     pub max_seconds: Option<u64>,
-    /// Override path for `settings.json` (defaults to `%APPDATA%\frame-rust\settings.json`).
+    /// Override path for settings.json (per-user AppData or portable data/settings.json).
     pub config_path: Option<PathBuf>,
     /// Run from a portable folder, without Windows auto-start or MSI auto-updates.
     pub portable_mode: bool,
