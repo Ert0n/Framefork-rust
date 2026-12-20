@@ -20,7 +20,7 @@ This foundation is not a Linux desktop application and does not produce installa
 - The existing `frame-ui` and `frame-tools` management applications are still Windows-only. The Linux runner is a separate command-line program, not the full manager UI.
 - The current Linux X11 host creates one root-screen-sized desktop window. Multi-monitor enumeration/hotplug and desktop-environment-specific validation are still outstanding.
 - The X11 host depends on the window manager honoring EWMH desktop/below hints; this has not yet been validated on a real Xfce/KDE/GNOME X11 desktop.
-- There is no Linux wallpaper window host or desktop-environment integration yet.
+- The current Linux host is limited to X11 and requires real desktop-environment validation before it can be treated as supported.
 - System audio capture and media-session integration (PipeWire/PulseAudio and MPRIS) are not implemented.
 - Linux external video playback and hardware decode integration are not implemented.
 - The WebView host still uses Windows-specific WebView2 APIs; Linux needs its WebKitGTK-backed Wry path.
