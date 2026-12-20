@@ -184,11 +184,11 @@ void DaemonClient::processNext()
             return;
         }
 
-        QByteArray frame("{\\"protocol_version\\":");
+        QByteArray frame(R"({"protocol_version":)");
         frame.append(QByteArray::number(kProtocolVersion));
-        frame.append(",\\"request_id\\":");
+        frame.append(R"(,"request_id":)");
         frame.append(QByteArray::number(static_cast<qulonglong>(m_activeRequestId)));
-        frame.append(",\\"command\\":");
+        frame.append(R"(,"command":)");
         frame.append(QJsonDocument(pending.command).toJson(QJsonDocument::Compact));
         frame.append("}\n");
         if (frame.size() > kMaximumMessageBytes) {
