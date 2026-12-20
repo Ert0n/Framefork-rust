@@ -1,24 +1,80 @@
 /*
- * Framefork KDE Plasma 6 wallpaper bootstrap.
+ * Framefork KDE Plasma 6 wallpaper integration.
  *
- * Plasma creates a wallpaper item for each desktop containment. Screen is
- * intentionally read from this item so each instance reports its own output.
- * The current surface is a diagnostic preview; the Rust renderer/daemon is
- * connected in a later milestone.
+ * Plasma owns this surface. The Qt bridge reports per-output lifecycle and
+ * state to the local Rust control daemon; it does not transport image frames.
  */
 
 import QtQuick
 import org.kde.plasma.plasmoid
+import "bridge" as FrameforkBridge
 
 WallpaperItem {
     id: root
 
     readonly property string outputName: Screen.name || "Unknown output"
-    readonly property int outputWidth: Screen.width
-    readonly property int outputHeight: Screen.height
+    readonly property string outputId: Screen.name || "unknown-output"
     readonly property int outputX: Screen.virtualX
     readonly property int outputY: Screen.virtualY
-    readonly property real outputScale: Screen.devicePixelRatio
+    readonly property real outputScale: Screen.devicePixelRatio > 0
+                                        ? Screen.devicePixelRatio
+                                        : 1.0
+    // Qt screen geometry is device-independent; the daemon stores physical pixels.
+    readonly property int outputWidth: Math.max(1, Math.round(Screen.width * outputScale))
+    readonly property int outputHeight: Math.max(1, Math.round(Screen.height * outputScale))
+
+    FrameforkBridge.DaemonClient {
+        id: daemon
+
+        onDaemonAvailableChanged: {
+            if (daemon.daemonAvailable) {
+                displayUpdateTimer.restart();
+            }
+        }
+
+        onRequestCompleted: (command, success, data, error) => {
+            if (success) {
+                console.info("[Framefork] KDE daemon request completed:", command);
+            } else {
+                console.warn("[Framefork] KDE daemon request failed:", command, error);
+            }
+        }
+    }
+
+    function registerOutput() {
+        if (!daemon.daemonAvailable) {
+            return;
+        }
+        daemon.registerDisplay(
+            root.outputId,
+            root.outputName,
+            root.outputX,
+            root.outputY,
+            root.outputWidth,
+            root.outputHeight,
+            root.outputScale
+        );
+    }
+
+    Timer {
+        id: reconnectTimer
+        interval: 3000
+        repeat: true
+        running: true
+
+        onTriggered: {
+            if (!daemon.daemonAvailable && !daemon.busy) {
+                daemon.hello();
+            }
+        }
+    }
+
+    Timer {
+        id: displayUpdateTimer
+        interval: 150
+        repeat: false
+        onTriggered: root.registerOutput()
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -57,7 +113,7 @@ WallpaperItem {
             }
 
             Text {
-                text: "KDE PLASMA 6 · WALLPAPER PREVIEW"
+                text: "KDE PLASMA 6 · WALLPAPER"
                 color: "#9bc5d5"
                 font.pixelSize: 12
                 font.letterSpacing: 1.6
@@ -79,8 +135,10 @@ WallpaperItem {
             }
 
             Text {
-                text: "Diagnostic surface — Rust renderer not connected yet"
-                color: "#93a4b7"
+                text: daemon.daemonAvailable
+                      ? "Control daemon connected · renderer not connected"
+                      : "Control daemon offline · renderer not connected"
+                color: daemon.daemonAvailable ? "#83d6bd" : "#e4bd83"
                 font.pixelSize: 11
             }
         }
@@ -97,8 +155,16 @@ WallpaperItem {
         }
     }
 
+    onOutputNameChanged: displayUpdateTimer.restart()
+    onOutputXChanged: displayUpdateTimer.restart()
+    onOutputYChanged: displayUpdateTimer.restart()
+    onOutputWidthChanged: displayUpdateTimer.restart()
+    onOutputHeightChanged: displayUpdateTimer.restart()
+    onOutputScaleChanged: displayUpdateTimer.restart()
+
     Component.onCompleted: {
         root.loading = false;
+        daemon.hello();
         console.info(
             "[Framefork] KDE wallpaper instance ready:",
             root.outputName,
