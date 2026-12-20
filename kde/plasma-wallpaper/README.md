@@ -60,9 +60,9 @@ Install the daemon executable into `~/.local/bin`:
 
     cargo install --path crates/kde-ipc --bin framefork-kde-daemon --root "$HOME/.local"
 
-Install the wallpaper package and the systemd user unit:
+Install only the systemd user unit from CMake:
 
-    cmake --install build/kde-wallpaper --prefix "$HOME/.local"
+    cmake --install build/kde-wallpaper --prefix "$HOME/.local" --component framefork-daemon
 
 Reload systemd and enable the daemon for this user:
 
@@ -88,9 +88,12 @@ Useful service commands:
     systemctl --user status framefork-kde-daemon.service
     journalctl --user -u framefork-kde-daemon.service -f
 
-To remove the package:
+To remove the wallpaper package and disable the daemon service:
 
     kpackagetool6 --type Plasma/Wallpaper --remove org.framefork.kde
+    systemctl --user disable --now framefork-kde-daemon.service
+    rm "$HOME/.local/share/systemd/user/framefork-kde-daemon.service"
+    systemctl --user daemon-reload
 
 If Plasma does not list a newly installed package, restart the Plasma shell
 or log out and back in.
