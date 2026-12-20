@@ -136,10 +136,7 @@ pub struct ExternalSourcePageResult {
 /// Base directory storing wallpapers downloaded from free keyless external sources.
 #[must_use]
 pub fn external_downloads_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("frame-rust").join("downloads")
+    frame_scene::app_data_dir().join("downloads")
 }
 
 /// Fetches one page from the requested external free wallpaper provider.
