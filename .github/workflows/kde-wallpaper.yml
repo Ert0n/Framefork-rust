@@ -13,6 +13,9 @@ on:
       - feat/linux-kde-plasma-wallpaper
     paths:
       - "kde/plasma-wallpaper/**"
+      - "crates/kde-ipc/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/kde-wallpaper.yml"
 
 jobs:
