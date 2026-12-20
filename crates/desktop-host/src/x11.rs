@@ -36,11 +36,12 @@ unsafe extern "C" {
     fn XInitThreads() -> c_int;
     fn XOpenDisplay(display_name: *const c_char) -> *mut Display;
     fn XCloseDisplay(display: *mut Display) -> c_int;
-    fn XDefaultScreen(display: *mut Display) -> c_int;
-    fn XRootWindow(display: *mut Display, screen: c_int) -> Window;
-    fn XDisplayWidth(display: *mut Display, screen: c_int) -> c_int;
-    fn XDisplayHeight(display: *mut Display, screen: c_int) -> c_int;
-    fn XDefaultVisual(display: *mut Display, screen: c_int) -> *mut Visual;
+    fn XScreenCount(display: *mut Display) -> c_int;
+    fn XScreenOfDisplay(display: *mut Display, screen: c_int) -> *mut c_void;
+    fn XRootWindowOfScreen(screen: *mut c_void) -> Window;
+    fn XWidthOfScreen(screen: *mut c_void) -> c_int;
+    fn XHeightOfScreen(screen: *mut c_void) -> c_int;
+    fn XDefaultVisualOfScreen(screen: *mut c_void) -> *mut Visual;
     fn XVisualIDFromVisual(visual: *mut Visual) -> c_ulong;
     fn XCreateSimpleWindow(
         display: *mut Display,
@@ -156,8 +157,8 @@ impl X11DesktopWindow {
             return Err("X11 reported an invalid root-screen size".into());
         }
 
-        // SAFETY: XDefaultVisual returns the visual for the selected screen of this display.
-        let visual = unsafe { XDefaultVisual(display.as_ptr(), screen) };
+        // SAFETY: XDefaultVisualOfScreen returns the default visual for this valid Xlib screen.
+        let visual = unsafe { XDefaultVisualOfScreen(screen_ptr) };
         if visual.is_null() {
             // SAFETY: display is owned by this constructor and no window has been created.
             unsafe { XCloseDisplay(display.as_ptr()) };
