@@ -6,6 +6,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const PORTABLE_MARKER_FILE: &str = "portable.mode";
@@ -69,6 +70,32 @@ pub fn initialize(args: &[String]) -> Result<bool, String> {
     unsafe {
         std::env::set_var(frame_scene::DATA_DIR_ENV, &data_dir);
     }
+
+    // Keep references to wallpapers stored inside data/ valid when the whole portable folder is
+    // moved to another drive letter or directory. External folders such as Steam Workshop remain
+    // absolute and are not rewritten.
+    let location_file = data_dir.join("portable-location.txt");
+    if let Ok(previous_root) = fs::read_to_string(&location_file) {
+        let previous_root = previous_root.trim();
+        if !previous_root.is_empty() {
+            let previous_data_dir = PathBuf::from(previous_root).join("data");
+            if previous_data_dir != data_dir {
+                let settings_path = data_dir.join("settings.json");
+                if settings_path.is_file() {
+                    let mut settings =
+                        frame_scene::AppSettings::load_or_default(&settings_path)?;
+                    settings.rebase_portable_paths(&previous_data_dir, &data_dir);
+                    settings.save(&settings_path)?;
+                }
+            }
+        }
+    }
+    fs::write(&location_file, executable_dir.to_string_lossy().as_bytes()).map_err(|e| {
+        format!(
+            "Portable mode could not save its location metadata in {}: {e}",
+            location_file.display()
+        )
+    })?;
 
     Ok(true)
 }
