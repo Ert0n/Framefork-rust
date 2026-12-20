@@ -167,7 +167,7 @@ pub fn fetch_external_source_page(
     }
 }
 
-/// Downloads an external free wallpaper into `%LOCALAPPDATA%\frame-rust\downloads\<slug>\`,
+/// Downloads an external free wallpaper into the application data directory's downloads folder,
 /// generating a valid `project.json` + local `preview.jpg`, and returns the installed folder path.
 pub fn download_external_wallpaper(item: &ExternalWallpaperItem) -> Result<PathBuf, String> {
     download_external_wallpaper_with_progress(item, |_| {})
