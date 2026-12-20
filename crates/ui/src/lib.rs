@@ -18,7 +18,7 @@ pub mod updater;
 pub mod window;
 pub mod workshop;
 
-/// Returns the per-user diagnostics log directory (`%LOCALAPPDATA%\frame-rust\logs`).
+/// Returns the diagnostics log directory (per-user AppData or the portable data folder).
 #[must_use]
 pub fn logs_dir() -> std::path::PathBuf {
     frame_scene::app_data_dir().join("logs")
