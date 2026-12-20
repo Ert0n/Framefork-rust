@@ -2,7 +2,7 @@
 //!
 //! Extracts user-selected or drag-and-dropped `.zip` / `.7z` archives (such as
 //! Live2D `.model3.json` packs, Scene folders, Web wallpapers, or video bundles)
-//! into `%LOCALAPPDATA%\frame-rust\downloads\<slug>\` with strict Zip-Slip path
+//! into the application data directory with strict Zip-Slip path
 //! traversal protection and total-size limits, then writes a `project.json`
 //! manifest if the archive did not already contain one.
 
