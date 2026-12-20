@@ -992,7 +992,11 @@ fn load_linux_font_bytes(font_path: Option<&str>) -> Option<Vec<u8>> {
     {
         families.push(family);
     }
-    families.extend(["DejaVu Sans".to_string(), "Liberation Sans".to_string(), "sans-serif".to_string()]);
+    families.extend([
+        "DejaVu Sans".to_string(),
+        "Liberation Sans".to_string(),
+        "sans-serif".to_string(),
+    ]);
 
     // Fontconfig resolves installed fonts by family name and supports distro-specific font layouts.
     for family in families {
