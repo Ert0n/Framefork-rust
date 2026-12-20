@@ -136,7 +136,9 @@ impl X11DesktopWindow {
             unsafe { XInitThreads() != 0 }
         });
         if !threads_ready {
-            return Err("XInitThreads failed; cannot safely initialize the X11 desktop host".into());
+            return Err(
+                "XInitThreads failed; cannot safely initialize the X11 desktop host".into(),
+            );
         }
 
         // SAFETY: A null display name asks Xlib to use the current DISPLAY environment variable.
@@ -350,7 +352,8 @@ fn install_desktop_hints(display: *mut Display, window: Window) -> Result<(), St
 }
 
 fn intern_atom(display: *mut Display, name: &str) -> Result<Atom, String> {
-    let name = CString::new(name).map_err(|_| "X11 atom name contains an interior NUL".to_string())?;
+    let name =
+        CString::new(name).map_err(|_| "X11 atom name contains an interior NUL".to_string())?;
     // SAFETY: name is NUL-terminated and display is a live X11 connection.
     let atom = unsafe { XInternAtom(display, name.as_ptr(), 0) };
     if atom == 0 {
@@ -393,11 +396,18 @@ mod tests {
 
     #[test]
     fn creates_x11_desktop_surface_and_raw_handles() {
-        let mut window = X11DesktopWindow::new().expect("X11 display should be available in Xvfb CI");
+        let mut window =
+            X11DesktopWindow::new().expect("X11 display should be available in Xvfb CI");
         assert!(window.size().width > 0);
         assert!(window.size().height > 0);
-        assert!(matches!(window.window_handle().unwrap().as_raw(), RawWindowHandle::Xlib(_)));
-        assert!(matches!(window.display_handle().unwrap().as_raw(), RawDisplayHandle::Xlib(_)));
+        assert!(matches!(
+            window.window_handle().unwrap().as_raw(),
+            RawWindowHandle::Xlib(_)
+        ));
+        assert!(matches!(
+            window.display_handle().unwrap().as_raw(),
+            RawDisplayHandle::Xlib(_)
+        ));
 
         window.show();
         assert!(window.is_visible());
