@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::protocol::{
-    Command, DaemonStatus, DisplayInfo, DisplayState, IpcRequest, IpcResponse, PROTOCOL_VERSION,
+    Command, DaemonStatus, DisplayState, IpcRequest, IpcResponse, PROTOCOL_VERSION,
     ResponsePayload, validate_display_id, validate_wallpaper_id,
 };
 
@@ -164,6 +164,7 @@ impl DaemonState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::DisplayInfo;
 
     fn display() -> DisplayInfo {
         DisplayInfo {
