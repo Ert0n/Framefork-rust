@@ -597,8 +597,19 @@ fn parse_sha256_digest(raw: Option<&str>) -> Option<String> {
     Some(digest.to_ascii_lowercase())
 }
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let digest = Sha256::digest(bytes);
+    let mut output = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        output.push(HEX_DIGITS[usize::from(byte >> 4)] as char);
+        output.push(HEX_DIGITS[usize::from(byte & 0x0f)] as char);
+    }
+    output
+}
+
 fn verify_sha256_digest(bytes: &[u8], expected_hex: &str) -> Result<(), String> {
-    let actual_hex = format!("{:x}", Sha256::digest(bytes));
+    let actual_hex = sha256_hex(bytes);
     if actual_hex == expected_hex {
         Ok(())
     } else {
