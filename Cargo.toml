@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/desktop-host",
+    "crates/kde-ipc",
     "crates/pkg",
     "crates/scene",
     "crates/render",
@@ -27,7 +28,7 @@ unsafe_op_in_unsafe_fn = "deny"
 undocumented_unsafe_blocks = "deny"
 
 [profile.dev]
-# Keep debug info lightweight on Windows MSVC so `target/` stays ~1.5-2.5 GB instead of ballooning
+# Keep debug info lightweight on Windows MSVC so target/ stays ~1.5-2.5 GB instead of ballooning
 # to tens of gigabytes of PDBs and incremental caches.
 debug = "line-tables-only"
 incremental = false
