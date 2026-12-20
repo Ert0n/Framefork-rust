@@ -82,8 +82,7 @@ pub fn initialize(args: &[String]) -> Result<bool, String> {
             if previous_data_dir != data_dir {
                 let settings_path = data_dir.join("settings.json");
                 if settings_path.is_file() {
-                    let mut settings =
-                        frame_scene::AppSettings::load_or_default(&settings_path)?;
+                    let mut settings = frame_scene::AppSettings::load_or_default(&settings_path)?;
                     settings.rebase_portable_paths(&previous_data_dir, &data_dir);
                     settings.save(&settings_path)?;
                 }
