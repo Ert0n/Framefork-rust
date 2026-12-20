@@ -354,9 +354,7 @@ where
         return Err(err);
     }
 
-    let actual_sha256 = format!("{:x}", Sha256::digest(&bytes));
-    if actual_sha256 != expected_sha256 {
-        let err = format!("downloaded installer SHA-256 mismatch: expected {expected_sha256}, got {actual_sha256}");
+    if let Err(err) = verify_sha256_digest(&bytes, &expected_sha256) {
         on_progress(UpdateDownloadProgress {
             stage: "error".to_string(),
             percent: 0,
@@ -596,6 +594,17 @@ fn parse_sha256_digest(raw: Option<&str>) -> Option<String> {
     Some(digest.to_ascii_lowercase())
 }
 
+fn verify_sha256_digest(bytes: &[u8], expected_hex: &str) -> Result<(), String> {
+    let actual_hex = format!("{:x}", Sha256::digest(bytes));
+    if actual_hex == expected_hex {
+        Ok(())
+    } else {
+        Err(format!(
+            "downloaded installer SHA-256 mismatch: expected {expected_hex}, got {actual_hex}"
+        ))
+    }
+}
+
 fn parse_trusted_github_https_url(url: &str) -> Result<(String, String), String> {
     let rest = url
         .trim()
@@ -831,6 +840,14 @@ mod tests {
         assert_eq!(res.msi_sha256.as_deref(), Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
         assert!(res.msi_url.as_deref().unwrap().ends_with(".msi"));
 
+        let sample_without_digest = sample.replace(
+            ",\n                    \"digest\": \"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"",
+            "",
+        );
+        let unverified = parse_github_release_json(&sample_without_digest, "1.0.0");
+        assert!(unverified.msi_url.is_none());
+        assert!(unverified.msi_sha256.is_none());
+
         let up_to_date = parse_github_release_json(sample, "1.1.0");
         assert!(!up_to_date.update_available);
     }
@@ -844,6 +861,13 @@ mod tests {
         assert!(parse_sha256_digest(None).is_none());
         assert!(parse_sha256_digest(Some("sha256:bad")).is_none());
         assert!(parse_sha256_digest(Some("md5:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")).is_none());
+    }
+
+    #[test]
+    fn verifies_downloaded_bytes_against_expected_sha256() {
+        let known_sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert!(verify_sha256_digest(b"abc", known_sha256).is_ok());
+        assert!(verify_sha256_digest(b"abd", known_sha256).is_err());
     }
 
     #[test]
