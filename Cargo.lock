@@ -828,6 +828,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sevenz-rust2",
+ "sha2",
  "tracing",
  "tracing-subscriber",
  "windows 0.101.0",
