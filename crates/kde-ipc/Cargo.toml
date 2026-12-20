@@ -1,0 +1,14 @@
+[package]
+name = "frame-kde-ipc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Versioned local IPC protocol for the Framefork KDE runtime"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
