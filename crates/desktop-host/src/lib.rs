@@ -117,7 +117,9 @@ fn collect_descendant_pids(root_pid: u32) -> Vec<u32> {
         }
     }
     // SAFETY: Close the snapshot acquired above.
-    unsafe { let _ = CloseHandle(snap); }
+    unsafe {
+        let _ = CloseHandle(snap);
+    }
 
     let mut descendants = Vec::new();
     let mut frontier = vec![root_pid];
@@ -187,7 +189,11 @@ pub fn trim_webview_children_working_sets() {
     // SAFETY: snap and entry.dwSize are valid for ToolHelp enumeration.
     if unsafe { Process32FirstW(snap, &mut entry) }.is_ok() {
         loop {
-            let end = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+            let end = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
             let name = String::from_utf16_lossy(&entry.szExeFile[..end]).to_ascii_lowercase();
             rows.push((entry.th32ParentProcessID, entry.th32ProcessID, name));
             // SAFETY: Continue iterating the same snapshot.
@@ -200,8 +206,11 @@ pub fn trim_webview_children_working_sets() {
     unsafe { let _ = CloseHandle(snap); }
 
     let self_pid = unsafe { GetCurrentProcessId() };
-    let mut frontier: Vec<u32> = rows.iter()
-        .filter(|(ppid, pid, name)| *ppid == self_pid && *pid != self_pid && name == "msedgewebview2.exe")
+    let mut frontier: Vec<u32> = rows
+        .iter()
+        .filter(|(ppid, pid, name)| {
+            *ppid == self_pid && *pid != self_pid && name == "msedgewebview2.exe"
+        })
         .map(|(_, pid, _)| *pid)
         .collect();
     let mut targets = frontier.clone();
