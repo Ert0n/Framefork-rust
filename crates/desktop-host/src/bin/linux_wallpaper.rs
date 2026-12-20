@@ -16,6 +16,12 @@ use frame_render::{
     SceneQualityConfig, SceneRenderer,
 };
 
+// rquickjs-sys builds a static QuickJS archive in its OUT_DIR. Declare the native
+// dependency at the final executable so strict linkers (including Arch's LLD toolchain)
+// do not rely on transitive build-script metadata propagation.
+#[link(name = "quickjs", kind = "static")]
+unsafe extern "C" {}
+
 fn value_after(args: &[String], flag: &str) -> Option<String> {
     args.windows(2)
         .find(|pair| pair[0] == flag)
