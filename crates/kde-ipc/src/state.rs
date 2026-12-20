@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use crate::protocol::{
-    validate_display_id, validate_wallpaper_id, Command, DaemonStatus, DisplayInfo, DisplayState,
-    IpcRequest, IpcResponse, ResponsePayload, PROTOCOL_VERSION,
+    Command, DaemonStatus, DisplayInfo, DisplayState, IpcRequest, IpcResponse, PROTOCOL_VERSION,
+    ResponsePayload, validate_display_id, validate_wallpaper_id,
 };
 
 /// In-memory desired state controlled by the Plasma wallpaper instances.
@@ -140,10 +140,7 @@ impl DaemonState {
                     );
                 }
                 self.master_volume = volume;
-                IpcResponse::success(
-                    request_id,
-                    ResponsePayload::VolumeUpdated { volume },
-                )
+                IpcResponse::success(request_id, ResponsePayload::VolumeUpdated { volume })
             }
             Command::GetStatus => IpcResponse::success(
                 request_id,
