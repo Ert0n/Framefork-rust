@@ -86,6 +86,11 @@ jobs:
           assert "ExecStart=%h/.local/bin/framefork-kde-daemon" in service
           assert "Restart=on-failure" in service
           PY
+      - name: Validate daemon-only install component
+        run: |
+          cmake --install build/kde-wallpaper --prefix "$RUNNER_TEMP/framefork-daemon-only" --component framefork-daemon
+          test -f "$RUNNER_TEMP/framefork-daemon-only/share/systemd/user/framefork-kde-daemon.service"
+          test ! -e "$RUNNER_TEMP/framefork-daemon-only/share/plasma/wallpapers/org.framefork.kde"
 
   ipc-tests:
     runs-on: ubuntu-latest
