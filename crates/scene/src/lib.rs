@@ -13,8 +13,8 @@ pub mod steam;
 
 pub use config::{
     AppRule, AppRuleAction, AppSettings, MonitorWallpaperAssignment, NamedPlaylist,
-    SETTINGS_SCHEMA_VERSION, WallpaperAudioOverride, WallpaperDisplayOverride,
-    normalize_wallpaper_key,
+    SETTINGS_SCHEMA_VERSION, WallpaperAudioOverride, WallpaperDisplayOverride, DATA_DIR_ENV,
+    app_data_dir, normalize_wallpaper_key,
 };
 pub use library::{
     LibraryScanResult, WallpaperLibraryEntry, WallpaperSource, scan_wallpaper_library,
