@@ -447,9 +447,8 @@ impl UiApp {
         let watcher = WorkshopFolderWatcher::new(ws_dir);
         let accent = read_windows_accent_palette();
 
-        let auto_check_updates = settings.check_for_updates
-            && config.max_seconds.is_none()
-            && !config.portable_mode;
+        let auto_check_updates =
+            settings.check_for_updates && config.max_seconds.is_none() && !config.portable_mode;
 
         let hotkeys = if settings.global_hotkeys_enabled {
             GlobalHotkeys::register_default().ok()
