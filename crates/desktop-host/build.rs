@@ -43,7 +43,10 @@ fn main() {
 
     let x11_archive = out_dir.join("libframe_x11_helpers.a");
     if !x11_archive.is_file() {
-        panic!("X11 helper archive was not generated at {}", x11_archive.display());
+        panic!(
+            "X11 helper archive was not generated at {}",
+            x11_archive.display()
+        );
     }
     println!("cargo:rustc-link-arg={}", x11_archive.display());
 
@@ -51,12 +54,14 @@ fn main() {
         // Cargo's build-script link metadata for this dependency has differed between linkers.
         // Resolve the exact rquickjs-sys archive produced for this build and place it after all
         // Rust rlibs; this avoids relying on -l search order and does not force whole-archive.
-        let build_dir = out_dir
-            .ancestors()
-            .nth(3)
-            .expect("OUT_DIR has the standard Cargo target/<profile>/build/<crate>/<hash>/out layout");
+        let build_dir = out_dir.ancestors().nth(3).expect(
+            "OUT_DIR has the standard Cargo target/<profile>/build/<crate>/<hash>/out layout",
+        );
         let quickjs_archive = find_quickjs_archive(build_dir);
-        println!("cargo:warning=linking QuickJS archive {}", quickjs_archive.display());
+        println!(
+            "cargo:warning=linking QuickJS archive {}",
+            quickjs_archive.display()
+        );
         println!("cargo:rustc-link-arg={}", quickjs_archive.display());
     }
 }
