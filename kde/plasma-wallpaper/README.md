@@ -17,7 +17,7 @@ Rust control-plane daemon through a local Unix-domain socket.
 
 The bridge currently supports hello, display registration/unregistration,
 wallpaper selection, pause state, master volume and status requests. A systemd
-user unit is installed alongside the wallpaper package; it can keep the daemon
+user unit is provided as a separate install component; it can keep the daemon
 running for the duration of the KDE login session.
 
 The daemon stores desired state only. It does **not** render wallpapers, open
