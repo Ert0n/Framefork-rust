@@ -750,6 +750,7 @@ dependencies = [
 name = "frame-desktop-host"
 version = "2.3.2"
 dependencies = [
+ "cc",
  "raw-window-handle",
  "tracing",
  "windows 0.101.0",
