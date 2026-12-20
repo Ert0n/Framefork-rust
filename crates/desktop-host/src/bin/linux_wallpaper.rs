@@ -10,11 +10,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use frame_audio::{AudioSpectrumSnapshot, SceneSoundPlayer};
+use frame_desktop_host::x11::X11DesktopWindow;
 use frame_render::{
     GpuContext, GpuContextConfig, SceneAlignment, SceneAssetSource, SceneMonitorSurface,
     SceneQualityConfig, SceneRenderer,
 };
-use frame_desktop_host::x11::X11DesktopWindow;
 
 fn value_after(args: &[String], flag: &str) -> Option<String> {
     args.windows(2)
@@ -58,7 +58,10 @@ fn run() -> Result<(), String> {
         .map(PathBuf::from)
         .ok_or_else(|| "missing <scene-dir-or-pkg> argument".to_string())?;
     if !scene_path.exists() {
-        return Err(format!("scene path does not exist: {}", scene_path.display()));
+        return Err(format!(
+            "scene path does not exist: {}",
+            scene_path.display()
+        ));
     }
 
     let fps = value_after(&args, "--fps")
@@ -87,9 +90,8 @@ fn run() -> Result<(), String> {
     let instance = GpuContext::create_instance(gpu_config);
 
     // SAFETY: window owns the X11 display and window for the entire lifetime of this surface.
-    let raw_surface =
-        unsafe { GpuContext::create_surface_for_window(&instance, &window) }
-            .map_err(|error| error.to_string())?;
+    let raw_surface = unsafe { GpuContext::create_surface_for_window(&instance, &window) }
+        .map_err(|error| error.to_string())?;
     let gpu = GpuContext::new(instance, Some(&raw_surface), gpu_config)
         .map_err(|error| format!("could not initialize Vulkan GPU: {error}"))?;
     let surface = SceneMonitorSurface::new(&gpu, raw_surface, size.width, size.height)
@@ -155,12 +157,7 @@ fn run() -> Result<(), String> {
         // spectrum rather than synthetic or incorrect values.
         renderer.set_audio_spectrum(AudioSpectrumSnapshot::SILENT);
         surface
-            .render_scene_frame(
-                &gpu,
-                &renderer,
-                start.elapsed().as_secs_f32(),
-                None,
-            )
+            .render_scene_frame(&gpu, &renderer, start.elapsed().as_secs_f32(), None)
             .map_err(|error| format!("wallpaper frame failed: {error}"))?;
 
         let spent = frame_start.elapsed();
