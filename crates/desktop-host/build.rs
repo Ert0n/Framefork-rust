@@ -17,7 +17,11 @@ fn main() {
         // whole-archive: rquickjs-sys already bundles some QuickJS objects into its rlib.
         println!("cargo:rustc-link-arg=-lframe_x11_helpers");
         if std::env::var_os("CARGO_FEATURE_LINUX_WALLPAPER").is_some() {
+            // rustc's link command switches back to -Bdynamic before its final link args.
+            // Force the QuickJS archive to be searched statically, then restore dynamic mode.
+            println!("cargo:rustc-link-arg=-Wl,-Bstatic");
             println!("cargo:rustc-link-arg=-lquickjs");
+            println!("cargo:rustc-link-arg=-Wl,-Bdynamic");
         }
     }
 }
