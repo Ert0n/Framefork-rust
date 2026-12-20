@@ -75,8 +75,10 @@ jobs:
       - name: Check Linux renderer and script crates
         run: cargo check --locked -p frame-render -p frame-script
 
-      - name: Build Linux X11 wallpaper runner
-        run: cargo check --locked --features linux-wallpaper -p frame-desktop-host --bin frame-linux-wallpaper
+      - name: Build and launch Linux X11 wallpaper runner
+        run: |
+          cargo build --locked --features linux-wallpaper -p frame-desktop-host --bin frame-linux-wallpaper
+          ./target/debug/frame-linux-wallpaper --help
 
       - name: Test Linux desktop host under Xvfb
         run: xvfb-run -a cargo test --locked -p frame-desktop-host
