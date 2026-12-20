@@ -10,6 +10,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use windows::Win32::Networking::WinHttp::{
     WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE, WINHTTP_OPTION_REDIRECT_POLICY,
     WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_FLAG_NUMBER,
@@ -42,6 +43,8 @@ pub struct UpdateCheckResult {
     pub msi_name: Option<String>,
     /// Reported `.msi` asset size in bytes (from GitHub Releases metadata), if available.
     pub msi_size_bytes: Option<u64>,
+    /// GitHub's published SHA-256 digest for the `.msi` asset (`sha256:<hex>`).
+    pub msi_sha256: Option<String>,
     /// GitHub Release HTML page URL.
     pub release_url: Option<String>,
     /// Short human-readable summary of release notes.
@@ -87,6 +90,8 @@ struct GithubAsset {
     browser_download_url: String,
     #[serde(default)]
     size: u64,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 /// Parsed SemVer core + pre-release flag (`major.minor.patch[-pre]`).
@@ -155,6 +160,7 @@ pub fn check_for_updates() -> UpdateCheckResult {
             msi_url: None,
             msi_name: None,
             msi_size_bytes: None,
+            msi_sha256: None,
             release_url: Some(format!(
                 "https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases"
             )),
@@ -177,6 +183,7 @@ pub fn parse_github_release_json(json: &str, current_version: &str) -> UpdateChe
                 msi_url: None,
                 msi_name: None,
                 msi_size_bytes: None,
+            msi_sha256: None,
                 release_url: Some(format!(
                     "https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases"
                 )),
@@ -194,6 +201,7 @@ pub fn parse_github_release_json(json: &str, current_version: &str) -> UpdateChe
             msi_url: None,
             msi_name: None,
             msi_size_bytes: None,
+            msi_sha256: None,
             release_url: Some(parsed.html_url),
             release_notes: String::new(),
             error: None,
@@ -230,9 +238,13 @@ pub fn parse_github_release_json(json: &str, current_version: &str) -> UpdateChe
         current_version: current_version.to_string(),
         latest_version: Some(parsed.tag_name),
         update_available,
-        msi_url: msi_asset.map(|a| a.browser_download_url.clone()),
+        // Do not expose an install URL unless GitHub supplied a valid asset digest.
+        msi_url: msi_asset
+            .filter(|a| parse_sha256_digest(a.digest.as_deref()).is_some())
+            .map(|a| a.browser_download_url.clone()),
         msi_name: msi_asset.map(|a| a.name.clone()),
         msi_size_bytes: msi_asset.and_then(|a| (a.size > 0).then_some(a.size)),
+        msi_sha256: msi_asset.and_then(|a| parse_sha256_digest(a.digest.as_deref())),
         release_url: if parsed.html_url.is_empty() {
             Some(format!(
                 "https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases"
@@ -251,12 +263,24 @@ pub fn download_msi_with_progress<F>(
     msi_url: &str,
     msi_name: Option<&str>,
     expected_size_bytes: Option<u64>,
+    expected_sha256: Option<&str>,
     mut on_progress: F,
 ) -> Result<PathBuf, String>
 where
     F: FnMut(UpdateDownloadProgress),
 {
     let expected_total = expected_size_bytes.unwrap_or(0);
+    let Some(expected_sha256) = parse_sha256_digest(expected_sha256) else {
+        let err = "GitHub release metadata did not provide a valid SHA-256 digest; refusing to install an unverified update".to_string();
+        on_progress(UpdateDownloadProgress {
+            stage: "error".to_string(),
+            percent: 0,
+            downloaded_bytes: 0,
+            total_bytes: expected_total,
+            message: err.clone(),
+        });
+        return Err(err);
+    };
     on_progress(UpdateDownloadProgress {
         stage: "connecting".to_string(),
         percent: 0,
@@ -318,6 +342,31 @@ where
     };
 
     let final_total = bytes.len() as u64;
+    if expected_total > 0 && final_total != expected_total {
+        let err = format!("downloaded installer size mismatch: expected {expected_total} bytes, got {final_total}");
+        on_progress(UpdateDownloadProgress {
+            stage: "error".to_string(),
+            percent: 0,
+            downloaded_bytes: final_total,
+            total_bytes: expected_total,
+            message: err.clone(),
+        });
+        return Err(err);
+    }
+
+    let actual_sha256 = format!("{:x}", Sha256::digest(&bytes));
+    if actual_sha256 != expected_sha256 {
+        let err = format!("downloaded installer SHA-256 mismatch: expected {expected_sha256}, got {actual_sha256}");
+        on_progress(UpdateDownloadProgress {
+            stage: "error".to_string(),
+            percent: 0,
+            downloaded_bytes: final_total,
+            total_bytes: final_total,
+            message: err.clone(),
+        });
+        return Err(err);
+    }
+
     on_progress(UpdateDownloadProgress {
         stage: "verifying".to_string(),
         percent: 97,
@@ -539,6 +588,14 @@ pub fn launch_detached_msi_upgrade(
     Ok(())
 }
 
+fn parse_sha256_digest(raw: Option<&str>) -> Option<String> {
+    let digest = raw?.strip_prefix("sha256:")?;
+    if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(digest.to_ascii_lowercase())
+}
+
 fn parse_trusted_github_https_url(url: &str) -> Result<(String, String), String> {
     let rest = url
         .trim()
@@ -758,7 +815,8 @@ mod tests {
                 {
                     "name": "frame-rust-v1.1.0-win64-setup.msi",
                     "browser_download_url": "https://github.com/aliumutidiz/frame-rust/releases/download/v1.1.0/frame-rust-v1.1.0-win64-setup.msi",
-                    "size": 6098944
+                    "size": 6098944,
+                    "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
                 }
             ]
         }"###;
@@ -770,10 +828,22 @@ mod tests {
             Some("frame-rust-v1.1.0-win64-setup.msi")
         );
         assert_eq!(res.msi_size_bytes, Some(6_098_944));
+        assert_eq!(res.msi_sha256.as_deref(), Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
         assert!(res.msi_url.as_deref().unwrap().ends_with(".msi"));
 
         let up_to_date = parse_github_release_json(sample, "1.1.0");
         assert!(!up_to_date.update_available);
+    }
+
+    #[test]
+    fn parses_only_well_formed_sha256_asset_digests() {
+        assert_eq!(
+            parse_sha256_digest(Some("sha256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF")),
+            Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".to_string())
+        );
+        assert!(parse_sha256_digest(None).is_none());
+        assert!(parse_sha256_digest(Some("sha256:bad")).is_none());
+        assert!(parse_sha256_digest(Some("md5:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")).is_none());
     }
 
     #[test]
