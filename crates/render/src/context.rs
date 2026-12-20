@@ -134,7 +134,7 @@ impl GpuContext {
     /// Creates a `wgpu::Surface<'static>` from any window exposing `HasWindowHandle` + `HasDisplayHandle`.
     ///
     /// # Safety
-    /// The caller must ensure the underlying Win32 `HWND` outlives the returned `wgpu::Surface<'static>`.
+    /// The caller must ensure the native window and display handles outlive the returned surface.
     pub unsafe fn create_surface_for_window<W>(
         instance: &wgpu::Instance,
         window: &W,
