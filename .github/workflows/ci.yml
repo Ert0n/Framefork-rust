@@ -85,6 +85,14 @@ jobs:
           bash packaging/debian/build-deb.sh 2.3.2 --skip-build
           dpkg-deb --info dist/framefork-wallpaper_2.3.2_amd64.deb
 
+      - name: Upload Debian preview package
+        uses: actions/upload-artifact@v4
+        with:
+          name: framefork-debian-preview
+          path: dist/framefork-wallpaper_*.deb
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Test Linux desktop host under Xvfb
         run: xvfb-run -a cargo test --locked -p frame-desktop-host
 
@@ -111,3 +119,11 @@ jobs:
               su builder -s /bin/bash -c "makepkg --syncdeps --noconfirm --cleanbuild --force"
             '
           test -n "$(find packaging/arch -maxdepth 1 -name '*.pkg.tar.zst' -print -quit)"
+
+      - name: Upload Arch preview package
+        uses: actions/upload-artifact@v4
+        with:
+          name: framefork-arch-preview
+          path: packaging/arch/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
