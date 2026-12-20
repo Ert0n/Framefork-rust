@@ -184,13 +184,13 @@ void DaemonClient::processNext()
             return;
         }
 
-        const QJsonObject request{
-            {QStringLiteral("protocol_version"), kProtocolVersion},
-            {QStringLiteral("request_id"), static_cast<double>(m_activeRequestId)},
-            {QStringLiteral("command"), pending.command},
-        };
-        QByteArray frame = QJsonDocument(request).toJson(QJsonDocument::Compact);
-        frame.append('\n');
+        QByteArray frame("{\\"protocol_version\\":");
+        frame.append(QByteArray::number(kProtocolVersion));
+        frame.append(",\\"request_id\\":");
+        frame.append(QByteArray::number(static_cast<qulonglong>(m_activeRequestId)));
+        frame.append(",\\"command\\":");
+        frame.append(QJsonDocument(pending.command).toJson(QJsonDocument::Compact));
+        frame.append("}\n");
         if (frame.size() > kMaximumMessageBytes) {
             finishCurrent(false, {}, QStringLiteral("IPC request exceeds the message limit"), true);
             return;
