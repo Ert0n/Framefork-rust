@@ -16,8 +16,9 @@ Rust control-plane daemon through a local Unix-domain socket.
 - CMake packaging and install rules.
 
 The bridge currently supports hello, display registration/unregistration,
-wallpaper selection, pause state, master volume and status requests. The daemon
-must be started separately; this package does not launch or supervise it yet.
+wallpaper selection, pause state, master volume and status requests. A systemd
+user unit is installed alongside the wallpaper package; it can keep the daemon
+running for the duration of the KDE login session.
 
 The daemon stores desired state only. It does **not** render wallpapers, open
 PipeWire, or transport GPU frames. The QML surface remains a diagnostic
@@ -53,17 +54,27 @@ The ZIP has KPackage's expected root layout: `metadata.json` and
 `contents/`. It includes the compiled QML extension at
 `contents/ui/bridge/libframeforkkdebridge.so`.
 
-## Start the daemon and install
+## Install and start the user service
 
-In a terminal, start the Rust control daemon:
+Install the daemon executable into `~/.local/bin`:
 
-    cargo run -p frame-kde-ipc --bin framefork-kde-daemon
+    cargo install --path crates/kde-ipc --bin framefork-kde-daemon --root "$HOME/.local"
 
-It listens by default at:
+Install the wallpaper package and the systemd user unit:
+
+    cmake --install build/kde-wallpaper --prefix "$HOME/.local"
+
+Reload systemd and enable the daemon for this user:
+
+    systemctl --user daemon-reload
+    systemctl --user enable --now framefork-kde-daemon.service
+
+The service restarts the daemon after an unexpected failure. Its socket is
+created at:
 
     $XDG_RUNTIME_DIR/framefork/daemon.sock
 
-Install the wallpaper package for the current user:
+Install the wallpaper package into Plasma:
 
     kpackagetool6 --type Plasma/Wallpaper --install \
       build/kde-wallpaper/framefork-kde-wallpaper.zip
@@ -71,6 +82,11 @@ Install the wallpaper package for the current user:
 Then open Desktop and Wallpaper → Wallpaper Type → Framefork in Plasma's
 desktop configuration. The wallpaper instance should report its display to the
 daemon; the QML surface indicates whether the control socket is reachable.
+
+Useful service commands:
+
+    systemctl --user status framefork-kde-daemon.service
+    journalctl --user -u framefork-kde-daemon.service -f
 
 To remove the package:
 
@@ -92,7 +108,7 @@ wallpaper loading and multi-monitor hotplug behaviour. Useful logs:
 
 ## Remaining integration work
 
-1. Add daemon supervision and a user service so the daemon starts with the session.
+1. Add explicit daemon lifecycle/health handling and display leases for wallpaper-instance teardown.
 2. Connect an off-screen wgpu render target to the shared Rust scene renderer.
 3. Add shared-memory frame transport, then evaluate DMA-BUF.
 4. Connect PipeWire capture and the shared audio spectrum analyzer.
