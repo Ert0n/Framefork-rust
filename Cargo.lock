@@ -754,7 +754,6 @@ dependencies = [
  "ctrlc",
  "frame-audio",
  "frame-render",
- "frame-scene",
  "raw-window-handle",
  "tracing",
  "windows 0.101.0",
