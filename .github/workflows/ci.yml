@@ -1,5 +1,7 @@
 name: CI
 
+# Run Windows validation for all active security and no-WebView working branches.
+
 on:
   push:
     branches:
