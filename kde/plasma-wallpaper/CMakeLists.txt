@@ -48,6 +48,27 @@ set_target_properties(frameforkkdebridge PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${FRAMEFORK_PLUGIN_OUTPUT_DIR}"
 )
 
+include(CTest)
+if(BUILD_TESTING)
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/bridge-smoke.qml"
+        "${CMAKE_CURRENT_BINARY_DIR}/bridge-smoke.qml"
+        COPYONLY
+    )
+
+    add_executable(framefork-kde-qml-smoke tests/qml-smoke.cpp)
+    target_link_libraries(framefork-kde-qml-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
+    add_dependencies(framefork-kde-qml-smoke frameforkkdebridge)
+
+    add_test(
+        NAME kde-qml-bridge-load
+        COMMAND framefork-kde-qml-smoke "${CMAKE_CURRENT_BINARY_DIR}/bridge-smoke.qml"
+    )
+    set_tests_properties(kde-qml-bridge-load PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
+endif()
+
 add_custom_target(package
     COMMAND "${CMAKE_COMMAND}" -E tar cf "${FRAMEFORK_ARCHIVE}" --format=zip metadata.json contents
     WORKING_DIRECTORY "${FRAMEFORK_BUILD_PACKAGE_DIR}"
