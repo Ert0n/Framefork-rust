@@ -72,6 +72,12 @@ The architectural investigation and migration plan are documented in [`docs/HARD
 
 The baseline uses WebView2 not only for HTML wallpapers: it also hosts the main desktop UI and the built-in local video/image fallback. The existing native libmpv/D3D11 renderer is a potential video path, but native image/GIF rendering and a complete browser-free desktop UI still need to be implemented. The no-WebView branch is not complete.
 
+## Portable Windows mode
+
+Work is underway on branch `fix/portable-mode`. The current portable ZIP is being changed from a no-installer archive into a self-contained data layout: the archive receives a `portable.mode` marker and writes mutable state into `data/` beside the executable. Settings, downloads, imported wallpapers, catalog content, WebView2 profiles, logs, and shader cache use the shared portable data directory. Stored paths beneath that data directory are rebased if the portable folder is moved.
+
+Portable mode intentionally disables Windows auto-start registration and MSI-based automatic updates; updates are performed by downloading the portable ZIP. The MSI installer remains separate and keeps per-user Windows data paths. This work still requires a passing Windows CI run and code review before it is considered complete.
+
 ## Existing contribution rules — inherited from the baseline
 
 These files already existed in the original fork baseline and were verified on `main`, `secure-web`, and `hardened-no-web`:

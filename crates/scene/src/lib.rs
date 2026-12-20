@@ -12,8 +12,8 @@ pub mod scene;
 pub mod steam;
 
 pub use config::{
-    AppRule, AppRuleAction, AppSettings, MonitorWallpaperAssignment, NamedPlaylist,
-    SETTINGS_SCHEMA_VERSION, WallpaperAudioOverride, WallpaperDisplayOverride,
+    AppRule, AppRuleAction, AppSettings, DATA_DIR_ENV, MonitorWallpaperAssignment, NamedPlaylist,
+    SETTINGS_SCHEMA_VERSION, WallpaperAudioOverride, WallpaperDisplayOverride, app_data_dir,
     normalize_wallpaper_key,
 };
 pub use library::{

@@ -13,6 +13,8 @@ use windows::core::PCWSTR;
 
 const DEFAULT_MUTEX_NAME: &str = "Local\\frame-rust-ui-single-instance-v1";
 const DEFAULT_ACTIVATE_EVENT_NAME: &str = "Local\\frame-rust-ui-activate-v1";
+const PORTABLE_MUTEX_NAME: &str = "Local\\frame-rust-portable-ui-single-instance-v1";
+const PORTABLE_ACTIVATE_EVENT_NAME: &str = "Local\\frame-rust-portable-ui-activate-v1";
 
 /// RAII guard holding the per-user single-instance mutex and window-activation event.
 pub struct SingleInstanceGuard {
@@ -28,6 +30,11 @@ impl SingleInstanceGuard {
     ///   restore and focus its window).
     pub fn acquire() -> Result<Option<Self>, String> {
         Self::acquire_named(DEFAULT_MUTEX_NAME, DEFAULT_ACTIVATE_EVENT_NAME)
+    }
+
+    /// Uses an isolated lock namespace so installed and portable copies can run side by side.
+    pub fn acquire_portable() -> Result<Option<Self>, String> {
+        Self::acquire_named(PORTABLE_MUTEX_NAME, PORTABLE_ACTIVATE_EVENT_NAME)
     }
 
     /// Acquires a named single-instance lock + activation event pair (exposed for unit tests).

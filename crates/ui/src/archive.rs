@@ -2,7 +2,7 @@
 //!
 //! Extracts user-selected or drag-and-dropped `.zip` / `.7z` archives (such as
 //! Live2D `.model3.json` packs, Scene folders, Web wallpapers, or video bundles)
-//! into `%LOCALAPPDATA%\frame-rust\downloads\<slug>\` with strict Zip-Slip path
+//! into the application data directory with strict Zip-Slip path
 //! traversal protection and total-size limits, then writes a `project.json`
 //! manifest if the archive did not already contain one.
 
@@ -34,7 +34,7 @@ pub fn is_supported_archive(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("zip") || e.eq_ignore_ascii_case("7z"))
 }
 
-/// Extracts `archive_path` (`.zip` or `.7z`) into `%LOCALAPPDATA%\frame-rust\downloads\`
+/// Extracts an archive into the application data directory.
 /// and prepares a ready-to-load wallpaper directory.
 pub fn extract_wallpaper_archive(archive_path: &Path) -> Result<ExtractedArchive, String> {
     let base_dir = downloads_root_dir();
@@ -120,10 +120,7 @@ pub fn extract_wallpaper_archive_into(
 }
 
 fn downloads_root_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("frame-rust").join("downloads")
+    frame_scene::app_data_dir().join("downloads")
 }
 
 /// Validates and normalizes an archive entry path, blocking Zip-Slip (`..`, drive letters, roots)

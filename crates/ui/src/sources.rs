@@ -5,7 +5,7 @@
 //! 3. **Wikimedia Commons Loops** (`commons.wikimedia.org/w/api.php`) — CC0 / Public Domain / CC-BY
 //!    looped videos & timelapses with automatic author and license attribution.
 //!
-//! Downloads are stored cleanly under `%LOCALAPPDATA%\frame-rust\downloads\<source>-<id>\` with a
+//! Downloads are stored cleanly under the application data directory's downloads folder with a
 //! valid `project.json` + `preview.jpg` so they behave identically to installed wallpapers.
 
 use std::collections::BTreeSet;
@@ -136,10 +136,7 @@ pub struct ExternalSourcePageResult {
 /// Base directory storing wallpapers downloaded from free keyless external sources.
 #[must_use]
 pub fn external_downloads_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("frame-rust").join("downloads")
+    frame_scene::app_data_dir().join("downloads")
 }
 
 /// Fetches one page from the requested external free wallpaper provider.
@@ -170,7 +167,7 @@ pub fn fetch_external_source_page(
     }
 }
 
-/// Downloads an external free wallpaper into `%LOCALAPPDATA%\frame-rust\downloads\<slug>\`,
+/// Downloads an external free wallpaper into the application data directory's downloads folder,
 /// generating a valid `project.json` + local `preview.jpg`, and returns the installed folder path.
 pub fn download_external_wallpaper(item: &ExternalWallpaperItem) -> Result<PathBuf, String> {
     download_external_wallpaper_with_progress(item, |_| {})

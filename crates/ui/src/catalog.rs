@@ -30,18 +30,15 @@ pub struct CatalogItem {
     pub audio_reactive: bool,
     /// Inline SVG data URI preview card.
     pub preview_data_uri: String,
-    /// True if already installed into `%LOCALAPPDATA%\frame-rust\catalog\<id>`.
+    /// True if already installed into the application data directory's catalog folder.
     pub installed: bool,
 }
 
-/// Returns the local directory where 1-click Free Catalog wallpapers are installed
+/// Returns the local directory where 1-click Free Catalog wallpapers are installed.
 /// (`%LOCALAPPDATA%\frame-rust\catalog`).
 #[must_use]
 pub fn catalog_install_root() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("frame-rust").join("catalog")
+    frame_scene::app_data_dir().join("catalog")
 }
 
 /// Lists all built-in Free Open Catalog wallpapers, marking any already installed locally.
@@ -67,7 +64,7 @@ pub fn list_free_catalog(installed_ids: &BTreeSet<String>) -> Vec<CatalogItem> {
         .collect()
 }
 
-/// Installs a Free Open Catalog wallpaper by `id` into `%LOCALAPPDATA%\frame-rust\catalog\<id>`
+/// Installs a Free Open Catalog wallpaper by id into the application data directory.
 /// and returns the installed folder path (containing `project.json`, `index.html`, `preview.svg`).
 pub fn install_catalog_wallpaper(id: &str) -> Result<(PathBuf, String), String> {
     let spec = BUILTIN_SPECS

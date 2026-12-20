@@ -1,4 +1,4 @@
-//! Persistent user configuration (`%APPDATA%\frame-rust\settings.json`) with atomic writes.
+//! Persistent user configuration with atomic writes (per-user AppData or portable data folder).
 //!
 //! Stores global engine preferences (FPS, audio volume/mute, pause policy, GPU preference,
 //! extra library folders) alongside per-monitor wallpaper assignments and per-wallpaper
@@ -241,10 +241,86 @@ impl Default for AppSettings {
     }
 }
 
+/// Environment variable set by the portable launcher to keep all writable app data together.
+pub const DATA_DIR_ENV: &str = "FRAME_RUST_DATA_DIR";
+
+/// Returns the writable application data directory.
+///
+/// Installed builds retain the traditional per-user Local AppData location. Portable builds
+/// set `FRAME_RUST_DATA_DIR` before initializing the app and use the supplied directory.
+#[must_use]
+pub fn app_data_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os(DATA_DIR_ENV) {
+        let path = PathBuf::from(dir);
+        if !path.as_os_str().is_empty() {
+            return path;
+        }
+    }
+
+    let base = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("APPDATA"))
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("frame-rust")
+}
+
+fn rebase_portable_path(path: &mut PathBuf, old_root: &Path, new_root: &Path) {
+    let path_text = path.to_string_lossy().replace('\\', "/");
+    let old_text = old_root.to_string_lossy().replace('\\', "/");
+    let path_lower = path_text.to_ascii_lowercase();
+    let old_lower = old_text.trim_end_matches('/').to_ascii_lowercase();
+
+    if path_lower == old_lower {
+        *path = new_root.to_path_buf();
+    } else {
+        let prefix = format!("{old_lower}/");
+        if path_lower.starts_with(&prefix) {
+            let suffix = &path_text[prefix.len()..];
+            *path = new_root.join(suffix);
+        }
+    }
+}
+
+fn rebase_portable_key(key: &str, old_root: &Path, new_root: &Path) -> String {
+    let key_normalized = key.replace('\\', "/").to_ascii_lowercase();
+    let old_normalized = old_root
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+    let new_normalized = new_root
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase();
+
+    if key_normalized == old_normalized {
+        new_normalized
+    } else if let Some(suffix) = key_normalized.strip_prefix(&format!("{old_normalized}/")) {
+        format!("{new_normalized}/{suffix}")
+    } else {
+        key.to_string()
+    }
+}
+
+fn rebase_portable_map_keys<T>(map: &mut BTreeMap<String, T>, old_root: &Path, new_root: &Path) {
+    let mut rebased = BTreeMap::new();
+    for (key, value) in std::mem::take(map) {
+        rebased.insert(rebase_portable_key(&key, old_root, new_root), value);
+    }
+    *map = rebased;
+}
+
 impl AppSettings {
-    /// Returns the default per-user Windows config path (`%APPDATA%\frame-rust\settings.json`).
+    /// Returns the default config path (portable data folder or per-user Windows AppData). (`%APPDATA%\frame-rust\settings.json`).
     #[must_use]
     pub fn default_path() -> PathBuf {
+        if let Some(dir) = std::env::var_os(DATA_DIR_ENV) {
+            let path = PathBuf::from(dir);
+            if !path.as_os_str().is_empty() {
+                return path.join("settings.json");
+            }
+        }
         if let Ok(appdata) = std::env::var("APPDATA")
             && !appdata.trim().is_empty()
         {
@@ -253,6 +329,41 @@ impl AppSettings {
                 .join("settings.json");
         }
         PathBuf::from("frame-rust-settings.json")
+    }
+
+    /// Rewrites settings paths that point inside a portable data folder after that folder moves.
+    ///
+    /// Paths outside the old portable data directory (for example Steam Workshop folders) remain
+    /// unchanged. Normalized wallpaper keys are rebased alongside their path-valued counterparts.
+    pub fn rebase_portable_paths(&mut self, old_root: &Path, new_root: &Path) {
+        if old_root == new_root {
+            return;
+        }
+
+        if let Some(path) = self.we_assets_override.as_mut() {
+            rebase_portable_path(path, old_root, new_root);
+        }
+        for path in &mut self.extra_library_dirs {
+            rebase_portable_path(path, old_root, new_root);
+        }
+        for path in &mut self.imported_wallpapers {
+            rebase_portable_path(path, old_root, new_root);
+        }
+        for assignment in self.monitors.values_mut() {
+            rebase_portable_path(&mut assignment.wallpaper_path, old_root, new_root);
+        }
+
+        for key in &mut self.favorites {
+            *key = rebase_portable_key(key, old_root, new_root);
+        }
+        rebase_portable_map_keys(&mut self.wallpaper_properties, old_root, new_root);
+        rebase_portable_map_keys(&mut self.wallpaper_audio, old_root, new_root);
+        rebase_portable_map_keys(&mut self.wallpaper_display, old_root, new_root);
+        for playlist in &mut self.playlists {
+            for key in &mut playlist.items {
+                *key = rebase_portable_key(key, old_root, new_root);
+            }
+        }
     }
 
     /// Loads settings from `path`, returning [`Self::default`] if the file does not exist yet.
@@ -654,6 +765,46 @@ mod tests {
         );
 
         let _ = fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn portable_path_rebase_updates_internal_assets_and_normalized_keys() {
+        let old_root = Path::new(r"E:\Framefork\data");
+        let new_root = Path::new(r"F:\Framefork\data");
+        let internal = old_root.join("downloads").join("wallpaper");
+        let external = PathBuf::from(r"C:\Steam\workshop");
+
+        let mut cfg = AppSettings::default();
+        cfg.set_monitor_wallpaper("default", internal.clone());
+        cfg.imported_wallpapers.push(internal.clone());
+        cfg.extra_library_dirs.push(external.clone());
+        cfg.we_assets_override = Some(old_root.join("we-assets"));
+        cfg.favorites.push(normalize_wallpaper_key(&internal));
+        cfg.set_audio_override_for_path(&internal, true, Some(40));
+        cfg.set_display_override_for_path(&internal, "contain", 1.25);
+        cfg.wallpaper_properties.insert(
+            normalize_wallpaper_key(&internal),
+            BTreeMap::from([("clock".to_string(), Value::Bool(true))]),
+        );
+        cfg.playlists.push(NamedPlaylist {
+            id: "portable".to_string(),
+            name: "Portable".to_string(),
+            items: vec![normalize_wallpaper_key(&internal)],
+        });
+
+        cfg.rebase_portable_paths(old_root, new_root);
+
+        let expected = new_root.join("downloads").join("wallpaper");
+        let expected_key = normalize_wallpaper_key(&expected);
+        assert_eq!(cfg.monitors["default"].wallpaper_path, expected);
+        assert_eq!(cfg.imported_wallpapers[0], expected);
+        assert_eq!(cfg.extra_library_dirs[0], external);
+        assert_eq!(cfg.we_assets_override, Some(new_root.join("we-assets")));
+        assert_eq!(cfg.favorites, vec![expected_key.clone()]);
+        assert!(cfg.wallpaper_audio.contains_key(&expected_key));
+        assert!(cfg.wallpaper_display.contains_key(&expected_key));
+        assert!(cfg.wallpaper_properties.contains_key(&expected_key));
+        assert_eq!(cfg.playlists[0].items, vec![expected_key]);
     }
 
     #[test]

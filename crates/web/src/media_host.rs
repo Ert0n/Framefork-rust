@@ -92,10 +92,7 @@ fn media_mime_for_path(path: &Path) -> &'static str {
 }
 
 fn media_webview_data_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("frame-rust").join("webview-media")
+    frame_scene::app_data_dir().join("webview-media")
 }
 
 fn build_media_player_html(is_image: bool, cfg: &MediaWallpaperConfig) -> String {

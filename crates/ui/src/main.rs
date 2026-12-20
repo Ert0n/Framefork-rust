@@ -11,10 +11,13 @@ use frame_ui::{UiApp, UiAppConfig};
 
 #[cfg(not(debug_assertions))]
 fn attach_parent_console_if_cli(args: &[String]) {
-    if args
-        .iter()
-        .any(|a| a == "--help" || a == "-h" || a == "--probe-workshop" || a == "--probe-sources")
-    {
+    if args.iter().any(|a| {
+        a == "--help"
+            || a == "-h"
+            || a == "--portable"
+            || a == "--probe-workshop"
+            || a == "--probe-sources"
+    }) {
         // SAFETY: `AttachConsole(ATTACH_PARENT_PROCESS)` only attaches to an already-existing
         // parent terminal when CLI flags are explicitly passed; it never creates a new CMD window.
         unsafe {
@@ -22,6 +25,24 @@ fn attach_parent_console_if_cli(args: &[String]) {
                 windows::Win32::System::Console::ATTACH_PARENT_PROCESS,
             );
         }
+    }
+}
+
+fn show_startup_error(message: &str) {
+    let message_wide: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+    let title_wide: Vec<u16> = "frame-rust startup error"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: Both strings are valid NUL-terminated UTF-16 buffers for the duration of the call.
+    unsafe {
+        let _ = windows::Win32::UI::WindowsAndMessaging::MessageBoxW(
+            None,
+            windows::core::PCWSTR::from_raw(message_wide.as_ptr()),
+            windows::core::PCWSTR::from_raw(title_wide.as_ptr()),
+            windows::Win32::UI::WindowsAndMessaging::MB_OK
+                | windows::Win32::UI::WindowsAndMessaging::MB_ICONERROR,
+        );
     }
 }
 
@@ -61,6 +82,15 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     #[cfg(not(debug_assertions))]
     attach_parent_console_if_cli(&args);
+
+    let portable_mode = match frame_ui::portable::initialize(&args) {
+        Ok(enabled) => enabled,
+        Err(err) => {
+            show_startup_error(&err);
+            eprintln!("frame-ui portable startup error: {err}");
+            std::process::exit(1);
+        }
+    };
 
     init_logging();
     if args.iter().any(|a| a == "--probe-workshop") {
@@ -143,13 +173,14 @@ fn main() {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "frame-ui — Live Wallpaper Engine Desktop Manager\n\
-             Usage: frame-ui [--minimized] [--devtools] [--no-resume] [--seconds N] [--config <path>]\n\n\
+             Usage: frame-ui [--portable] [--minimized] [--devtools] [--no-resume] [--seconds N] [--config <path>]\n\n\
              Flags:\n\
-               --minimized      Start directly in the system tray (0 MB UI RAM)\n\
-               --devtools       Enable WebView2 DevTools (F12)\n\
-               --no-resume      Do not auto-launch the saved default wallpaper on startup\n\
-               --seconds N      Auto-exit after N seconds (for smoke testing)\n\
-               --config <path>  Override settings.json path"
+               --portable      Store writable data beside the executable in data/\n\
+               --minimized     Start directly in the system tray (0 MB UI RAM)\n\
+               --devtools      Enable WebView2 DevTools (F12)\n\
+               --no-resume     Do not auto-launch the saved default wallpaper on startup\n\
+               --seconds N     Auto-exit after N seconds (for smoke testing)\n\
+               --config <path> Override settings.json path"
         );
         return;
     }
@@ -160,12 +191,18 @@ fn main() {
         auto_resume: !args.iter().any(|a| a == "--no-resume"),
         max_seconds: parse_u64_flag(&args, "--seconds"),
         config_path: parse_str_flag(&args, "--config").map(PathBuf::from),
+        portable_mode,
     };
 
     // Enforce single-instance for normal desktop launches: if another frame-rust is already
     // running (even minimized to tray), wake & focus it and exit this duplicate process cleanly.
     let instance_guard = if config.max_seconds.is_none() {
-        match frame_ui::instance::SingleInstanceGuard::acquire() {
+        let acquired = if config.portable_mode {
+            frame_ui::instance::SingleInstanceGuard::acquire_portable()
+        } else {
+            frame_ui::instance::SingleInstanceGuard::acquire()
+        };
+        match acquired {
             Ok(Some(guard)) => Some(guard),
             Ok(None) => {
                 tracing::info!(

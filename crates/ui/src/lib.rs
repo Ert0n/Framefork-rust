@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod hotkeys;
 pub mod instance;
 pub mod ipc;
+pub mod portable;
 pub mod protocol;
 pub mod sources;
 pub mod supervisor;
@@ -17,13 +18,10 @@ pub mod updater;
 pub mod window;
 pub mod workshop;
 
-/// Returns the per-user diagnostics log directory (`%LOCALAPPDATA%\frame-rust\logs`).
+/// Returns the diagnostics log directory (per-user AppData or the portable data folder).
 #[must_use]
 pub fn logs_dir() -> std::path::PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("frame-rust").join("logs")
+    frame_scene::app_data_dir().join("logs")
 }
 
 pub use app::{UiApp, UiAppConfig};

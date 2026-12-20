@@ -62,8 +62,10 @@ pub struct UiAppConfig {
     pub auto_resume: bool,
     /// Optional time limit in seconds (useful for automated smoke tests).
     pub max_seconds: Option<u64>,
-    /// Override path for `settings.json` (defaults to `%APPDATA%\frame-rust\settings.json`).
+    /// Override path for settings.json (per-user AppData or portable data/settings.json).
     pub config_path: Option<PathBuf>,
+    /// Run from a portable folder, without Windows auto-start or MSI auto-updates.
+    pub portable_mode: bool,
 }
 
 impl Default for UiAppConfig {
@@ -74,6 +76,7 @@ impl Default for UiAppConfig {
             auto_resume: true,
             max_seconds: None,
             config_path: None,
+            portable_mode: false,
         }
     }
 }
@@ -120,10 +123,7 @@ struct UiSession {
 }
 
 fn ui_webview_data_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("frame-rust").join("webview-ui")
+    frame_scene::app_data_dir().join("webview-ui")
 }
 
 impl Drop for UiSession {
@@ -424,7 +424,12 @@ impl UiApp {
             .unwrap_or_else(AppSettings::default_path);
         let mut settings = AppSettings::load_or_default(&config_path)?;
         // Sync displayed auto-start toggle with live HKCU Run registry state (read-only).
-        settings.start_with_windows = crate::autostart::is_autostart_enabled();
+        if config.portable_mode {
+            settings.start_with_windows = false;
+            settings.check_for_updates = false;
+        } else {
+            settings.start_with_windows = crate::autostart::is_autostart_enabled();
+        }
         let previews = PreviewRegistry::default();
         let supervisor = WallpaperSupervisor::new();
         let tray = SystemTrayIcon::new_with_ui_and_icon("frame-rust", Some(TRAY_LOGO_PNG)).ok();
@@ -442,7 +447,8 @@ impl UiApp {
         let watcher = WorkshopFolderWatcher::new(ws_dir);
         let accent = read_windows_accent_palette();
 
-        let auto_check_updates = settings.check_for_updates && config.max_seconds.is_none();
+        let auto_check_updates =
+            settings.check_for_updates && config.max_seconds.is_none() && !config.portable_mode;
 
         let hotkeys = if settings.global_hotkeys_enabled {
             GlobalHotkeys::register_default().ok()
@@ -1682,13 +1688,19 @@ impl UiApp {
                 if let Some(sw) = start_with_windows
                     && sw != self.settings.start_with_windows
                 {
-                    match crate::autostart::set_autostart_enabled(sw) {
-                        Ok(()) => self.settings.start_with_windows = sw,
-                        Err(err) => autostart_err = Some(err),
+                    if self.config.portable_mode {
+                        self.settings.start_with_windows = false;
+                        autostart_err =
+                            Some("Automatic startup is disabled in portable mode.".to_string());
+                    } else {
+                        match crate::autostart::set_autostart_enabled(sw) {
+                            Ok(()) => self.settings.start_with_windows = sw,
+                            Err(err) => autostart_err = Some(err),
+                        }
                     }
                 }
                 if let Some(upd_chk) = check_for_updates {
-                    self.settings.check_for_updates = upd_chk;
+                    self.settings.check_for_updates = upd_chk && !self.config.portable_mode;
                 }
                 if let Some(mins) = playlist_interval_minutes {
                     self.settings.playlist_interval_minutes = mins.min(1440);
@@ -2062,22 +2074,41 @@ impl UiApp {
                 }
             },
             UiRequest::CheckForUpdates => {
-                let tx = self.update_tx.clone();
-                self.push_state_to_ui(Some(UiToast {
-                    kind: "info".into(),
-                    message: "Checking GitHub Releases for updates…".into(),
-                }));
-                std::thread::spawn(move || {
-                    let res = check_for_updates();
-                    let _ = tx.send(res);
-                });
+                if self.config.portable_mode {
+                    let _ = open_external_uri(
+                        "https://github.com/Ert0n/Framefork-rust/releases/latest",
+                    );
+                    self.push_state_to_ui(Some(UiToast {
+                        kind: "info".into(),
+                        message: "Portable builds are updated by downloading and extracting the latest portable ZIP.".into(),
+                    }));
+                } else {
+                    let tx = self.update_tx.clone();
+                    self.push_state_to_ui(Some(UiToast {
+                        kind: "info".into(),
+                        message: "Checking GitHub Releases for updates…".into(),
+                    }));
+                    std::thread::spawn(move || {
+                        let res = check_for_updates();
+                        let _ = tx.send(res);
+                    });
+                }
             }
             UiRequest::InstallUpdate {
                 msi_url,
                 msi_name,
                 release_url,
             } => {
-                if let Some(url) = msi_url {
+                if self.config.portable_mode {
+                    let url = release_url.unwrap_or_else(|| {
+                        "https://github.com/Ert0n/Framefork-rust/releases/latest".to_string()
+                    });
+                    let _ = open_external_uri(&url);
+                    self.push_state_to_ui(Some(UiToast {
+                        kind: "info".into(),
+                        message: "Portable builds are not updated with an MSI installer. Download the latest portable ZIP and extract it over a backup of your current folder.".into(),
+                    }));
+                } else if let Some(url) = msi_url {
                     if self.update_download_in_flight {
                         return;
                     }
