@@ -1,8 +1,9 @@
 # Framefork KDE Plasma 6 Wallpaper
 
 Initial KDE integration for Framefork-rust. This milestone provides a native
-Plasma wallpaper package and a per-output diagnostic surface. It does not yet
-start the Rust renderer or daemon.
+Plasma wallpaper package and a per-output diagnostic surface. A separate Rust
+control-plane daemon now exists, but this QML package does not yet connect to it
+or display frames from the Rust renderer.
 
 ## Scope
 
@@ -13,8 +14,10 @@ start the Rust renderer or daemon.
 - CMake packaging and install rules.
 
 Plasma owns the desktop surface. The shared Framefork Rust engine remains
-responsible for scenes, animation, audio analysis and rendering. IPC and GPU
-frame transport will be introduced in subsequent milestones.
+responsible for scenes, animation, audio analysis and rendering. The versioned
+control protocol and local Unix-socket daemon are implemented in
+crates/kde-ipc. The QML-to-daemon adapter and GPU frame transport remain future
+work.
 
 ## Requirements
 
@@ -68,8 +71,8 @@ Useful log command:
 
 ## Next steps
 
-1. Add automated metadata/QML/package checks.
-2. Define the versioned daemon IPC contract.
-3. Add a Rust KDE host/daemon and per-display lifecycle.
-4. Connect an off-screen wgpu render target.
-5. Add shared-memory frame transport, then evaluate DMA-BUF.
+1. Add a Qt/QML bridge that sends per-output lifecycle and settings commands to the Unix socket.
+2. Add daemon supervision and reconnect handling for Plasma wallpaper instances.
+3. Connect an off-screen wgpu render target to the shared Rust scene renderer.
+4. Add shared-memory frame transport, then evaluate DMA-BUF.
+5. Connect PipeWire capture and the shared audio spectrum analyzer.
