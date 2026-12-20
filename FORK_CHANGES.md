@@ -15,11 +15,12 @@ Last reviewed: 2026-12-20.
 
 | Branch | Current status |
 |---|---|
-| `main` | Documentation-only fork log commit `d546a280ef0ea0d71db24d0b55b2d56885b4dcc4` on top of the original fork baseline. No security source changes merged. |
+| `main` | Documentation-only commits update this log. Application source remains at the original fork baseline; no security source changes have been merged. |
 | `secure-web` | Integration branch at `78302d7d40bc0addf6b2a129784dfcb8bed4b194`; contains the WebView and updater work listed below. Not merged. |
-| `hardened-no-web` | Contains the migration-plan document `docs/HARDENED_NO_WEB_MIGRATION.md` (commit `dbbd9c91cfca93c02db83286afd31448f48dfc3b`). No no-WebView source implementation is committed. |
-| `fix/webview-protections` | Draft PR #1, focused on WebView browser protections: https://github.com/Ert0n/Framefork-rust/pull/1 |
-| `fix/updater-sha256` | Draft PR #2, focused on MSI digest verification: https://github.com/Ert0n/Framefork-rust/pull/2 |
+| `hardened-no-web` | Contains `docs/HARDENED_NO_WEB_MIGRATION.md` (commit `dbbd9c91cfca93c02db83286afd31448f48dfc3b`). No no-WebView source implementation is committed. |
+| `fix/webview-protections` | Draft PR #1: https://github.com/Ert0n/Framefork-rust/pull/1 |
+| `fix/updater-sha256` | Draft PR #2: https://github.com/Ert0n/Framefork-rust/pull/2 |
+| `ci/variant-validation` | Draft PR #3: https://github.com/Ert0n/Framefork-rust/pull/3 |
 
 ## Security source changes on `secure-web`
 
@@ -42,9 +43,13 @@ Files changed:
 - `crates/ui/Cargo.toml`
 - `Cargo.lock`
 
-The updater now reads the MSI asset's `digest` field from GitHub Release metadata, requires a valid `sha256:<64 hex>` value before exposing the install URL, checks the reported asset size when available, and compares the downloaded bytes' SHA-256 before saving the MSI for installation. Missing or mismatched digests fail closed. Parser and hash-check tests were added.
+The updater now reads the MSI asset's `digest` field from GitHub Release metadata, requires a valid `sha256:<64 hex>` value before exposing the install URL, checks the reported asset size when available, and compares the downloaded bytes' SHA-256 before saving the MSI for installation. Missing or mismatched digests fail closed. Tests cover digest parsing, absence of release digests, and matching/mismatching bytes.
 
 **Security limitation:** this validates the file against the SHA-256 digest returned by GitHub's Release API over HTTPS. It does not yet independently verify the GitHub build-provenance attestation or a publisher signature. Do not describe it as full provenance verification.
+
+## CI workflow update
+
+Draft PR #3 updates `.github/workflows/ci.yml` to run the existing Windows formatting, Clippy, and workspace test job for pushes to `secure-web`, `hardened-no-web`, `fix/**`, and `ci/**`, as well as `main`. It also adds `workflow_dispatch` for manual runs.
 
 ## No-WebView migration plan
 
@@ -67,8 +72,8 @@ These rules were adopted as mandatory working constraints; they were not newly a
 - Source files were read back from GitHub after commits.
 - The latest-release API was checked and the current MSI asset exposes a SHA-256 digest.
 - The GitHub CI workflow is present and marked active.
-- **No GitHub Actions workflow runs or check-runs were returned for the two draft PRs at the time of this review.** Therefore formatting, Clippy, tests, and Windows build are not yet confirmed as passing.
-- Neither draft PR has been merged.
+- **No GitHub Actions workflow runs or check-runs were returned for PR #1, #2, or the CI workflow change.** Therefore formatting, Clippy, tests, and Windows build are not yet confirmed as passing.
+- All three PRs remain draft and unmerged.
 
 ## Completion requirements
 
