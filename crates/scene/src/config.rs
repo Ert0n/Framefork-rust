@@ -241,10 +241,39 @@ impl Default for AppSettings {
     }
 }
 
+/// Environment variable set by the portable launcher to keep all writable app data together.
+pub const DATA_DIR_ENV: &str = "FRAME_RUST_DATA_DIR";
+
+/// Returns the writable application data directory.
+///
+/// Installed builds retain the traditional per-user Local AppData location. Portable builds
+/// set `FRAME_RUST_DATA_DIR` before initializing the app and use the supplied directory.
+#[must_use]
+pub fn app_data_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os(DATA_DIR_ENV) {
+        let path = PathBuf::from(dir);
+        if !path.as_os_str().is_empty() {
+            return path;
+        }
+    }
+
+    let base = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("APPDATA"))
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("frame-rust")
+}
+
 impl AppSettings {
-    /// Returns the default per-user Windows config path (`%APPDATA%\frame-rust\settings.json`).
+    /// Returns the default config path (portable data folder or per-user Windows AppData). (`%APPDATA%\frame-rust\settings.json`).
     #[must_use]
     pub fn default_path() -> PathBuf {
+        if let Some(dir) = std::env::var_os(DATA_DIR_ENV) {
+            let path = PathBuf::from(dir);
+            if !path.as_os_str().is_empty() {
+                return path.join("settings.json");
+            }
+        }
         if let Ok(appdata) = std::env::var("APPDATA")
             && !appdata.trim().is_empty()
         {
