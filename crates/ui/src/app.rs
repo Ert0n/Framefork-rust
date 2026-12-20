@@ -2076,7 +2076,7 @@ impl UiApp {
             UiRequest::CheckForUpdates => {
                 if self.config.portable_mode {
                     let _ = open_external_uri(
-                        "https://github.com/aliumutidiz/frame-rust/releases/latest",
+                        "https://github.com/Ert0n/Framefork-rust/releases/latest",
                     );
                     self.push_state_to_ui(Some(UiToast {
                         kind: "info".into(),
@@ -2101,7 +2101,7 @@ impl UiApp {
             } => {
                 if self.config.portable_mode {
                     let url = release_url.unwrap_or_else(|| {
-                        "https://github.com/aliumutidiz/frame-rust/releases/latest".to_string()
+                        "https://github.com/Ert0n/Framefork-rust/releases/latest".to_string()
                     });
                     let _ = open_external_uri(&url);
                     self.push_state_to_ui(Some(UiToast {
