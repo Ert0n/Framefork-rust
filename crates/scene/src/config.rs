@@ -272,8 +272,12 @@ fn rebase_portable_path(path: &mut PathBuf, old_root: &Path, new_root: &Path) {
 
     if path_lower == old_lower {
         *path = new_root.to_path_buf();
-    } else if let Some(suffix) = path_lower.strip_prefix(&format!("{old_lower}/")) {
-        *path = new_root.join(suffix);
+    } else {
+        let prefix = format!("{old_lower}/");
+        if path_lower.starts_with(&prefix) {
+            let suffix = &path_text[prefix.len()..];
+            *path = new_root.join(suffix);
+        }
     }
 }
 
