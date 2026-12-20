@@ -87,7 +87,7 @@ install(
 install(
     FILES "${CMAKE_CURRENT_SOURCE_DIR}/systemd/framefork-kde-daemon.service"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/systemd/user"
-    COMPONENT kde-wallpaper
+    COMPONENT framefork-daemon
 )
 
 message(STATUS "Framefork KDE wallpaper plugin: ${FRAMEFORK_PLUGIN_ID}")
