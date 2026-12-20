@@ -14,5 +14,5 @@ void frame_x11_get_screen_info(
     *root_out = RootWindow(display, screen);
     *width_out = DisplayWidth(display, screen);
     *height_out = DisplayHeight(display, screen);
-    *visual_id_out = XVisualIDFromVisual(DefaultVisual(display, screen));
+    *visual_id_out = DefaultVisual(display, screen)->visualid;
 }
