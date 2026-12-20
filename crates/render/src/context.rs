@@ -54,8 +54,13 @@ pub struct GpuContextConfig {
 
 impl Default for GpuContextConfig {
     fn default() -> Self {
+        #[cfg(windows)]
+        let backend = GraphicsBackendPreference::Dx12;
+        #[cfg(not(windows))]
+        let backend = GraphicsBackendPreference::Vulkan;
+
         Self {
-            backend: GraphicsBackendPreference::Dx12,
+            backend,
             dx12_presentation: Dx12PresentationMode::DirectCompositionVisual,
             power_profile: GpuPowerProfile::LowPower,
             allow_software_fallback: true,
@@ -87,26 +92,34 @@ pub struct GpuContext {
 }
 
 impl GpuContext {
-    /// Creates a `wgpu::Instance` configured for Windows efficiency and DX12 presentation mode.
+    /// Creates a `wgpu::Instance` using DX12 on Windows and Vulkan on non-Windows targets.
     #[must_use]
-    pub fn create_instance(config: GpuContextConfig) -> wgpu::Instance {
-        let presentation_system = match config.dx12_presentation {
-            Dx12PresentationMode::DirectCompositionVisual => {
-                wgpu::Dx12SwapchainKind::DxgiFromVisual
-            }
-            Dx12PresentationMode::HwndSwapchain => wgpu::Dx12SwapchainKind::DxgiFromHwnd,
+    pub fn create_instance(_config: GpuContextConfig) -> wgpu::Instance {
+        #[cfg(windows)]
+        let backend_options = {
+            let presentation_system = match _config.dx12_presentation {
+                Dx12PresentationMode::DirectCompositionVisual => {
+                    wgpu::Dx12SwapchainKind::DxgiFromVisual
+                }
+                Dx12PresentationMode::HwndSwapchain => wgpu::Dx12SwapchainKind::DxgiFromHwnd,
+            };
+            let mut options = wgpu::BackendOptions::default();
+            options.dx12.presentation_system = presentation_system;
+            options
         };
+        #[cfg(not(windows))]
+        let backend_options = wgpu::BackendOptions::default();
 
-        let mut backend_options = wgpu::BackendOptions::default();
-        backend_options.dx12.presentation_system = presentation_system;
-
-        let backends = match config.backend {
+        #[cfg(windows)]
+        let backends = match _config.backend {
             GraphicsBackendPreference::Dx12 => wgpu::Backends::DX12,
             GraphicsBackendPreference::Vulkan => wgpu::Backends::VULKAN,
             GraphicsBackendPreference::Dx12WithVulkanFallback => {
                 wgpu::Backends::DX12 | wgpu::Backends::VULKAN
             }
         };
+        #[cfg(not(windows))]
+        let backends = wgpu::Backends::VULKAN;
 
         let desc = wgpu::InstanceDescriptor {
             backends,
@@ -121,7 +134,7 @@ impl GpuContext {
     /// Creates a `wgpu::Surface<'static>` from any window exposing `HasWindowHandle` + `HasDisplayHandle`.
     ///
     /// # Safety
-    /// The caller must ensure the underlying Win32 `HWND` outlives the returned `wgpu::Surface<'static>`.
+    /// The caller must ensure the native window and display handles outlive the returned surface.
     pub unsafe fn create_surface_for_window<W>(
         instance: &wgpu::Instance,
         window: &W,

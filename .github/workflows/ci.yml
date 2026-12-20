@@ -10,6 +10,7 @@ on:
       - hardened-no-web
       - 'fix/**'
       - 'ci/**'
+      - 'linux/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -41,3 +42,88 @@ jobs:
 
       - name: Run workspace unit tests
         run: cargo test --workspace
+
+  linux-render:
+    name: Linux Vulkan renderer compile + tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux audio build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libvulkan1 mesa-vulkan-drivers vulkan-tools libx11-dev xvfb fontconfig fonts-dejavu-core
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+
+      - name: Inspect installed Vulkan ICD manifests
+        run: find /usr/share/vulkan -type f -name '*.json' -print
+
+      - name: Verify Vulkan software adapter
+        run: env -u VK_ICD_FILENAMES vulkaninfo --summary
+
+      - name: Check Linux renderer and script crates
+        run: cargo check --locked -p frame-render -p frame-script
+
+      - name: Build and launch Linux X11 wallpaper runner
+        run: |
+          cargo build --release --locked --features linux-wallpaper -p frame-desktop-host --bin frame-linux-wallpaper
+          ./target/release/frame-linux-wallpaper --help
+
+      - name: Build and inspect experimental Debian package
+        run: |
+          bash packaging/debian/build-deb.sh 2.3.2 --skip-build
+          dpkg-deb --info dist/framefork-wallpaper_2.3.2_amd64.deb
+
+      - name: Upload Debian preview package
+        uses: actions/upload-artifact@v4
+        with:
+          name: framefork-debian-preview
+          path: dist/framefork-wallpaper_*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Test Linux desktop host under Xvfb
+        run: xvfb-run -a cargo test --locked -p frame-desktop-host
+
+      - name: Test Linux renderer crate
+        run: cargo test --locked -p frame-render
+
+  arch-package:
+    name: Arch Linux PKGBUILD build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Arch package in official Arch container
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/packaging/arch \
+            archlinux:base-devel bash -lc '
+              pacman -Sy --noconfirm archlinux-keyring
+              pacman -Syu --noconfirm --needed rust git pkgconf libx11 vulkan-icd-loader alsa-lib fontconfig ttf-dejavu
+              useradd --create-home builder
+              chown -R builder:builder /workspace/packaging/arch
+              su builder -s /bin/bash -c "makepkg --syncdeps --noconfirm --cleanbuild --force"
+            '
+          test -n "$(find packaging/arch -maxdepth 1 -name '*.pkg.tar.zst' -print -quit)"
+
+      - name: Upload Arch preview package
+        uses: actions/upload-artifact@v4
+        with:
+          name: framefork-arch-preview
+          path: packaging/arch/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7

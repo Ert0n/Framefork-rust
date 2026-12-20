@@ -944,6 +944,7 @@ fn load_font_bytes(assets: &SceneAssetSource, font_path: Option<&str>) -> Result
         if let Some(bytes) = assets.read_bytes(rel) {
             return Ok(bytes);
         }
+        #[cfg(windows)]
         if let Some(file_name) = Path::new(rel).file_name() {
             let win_candidate = Path::new(r"C:\Windows\Fonts").join(file_name);
             if let Ok(bytes) = std::fs::read(&win_candidate) {
@@ -951,17 +952,85 @@ fn load_font_bytes(assets: &SceneAssetSource, font_path: Option<&str>) -> Result
             }
         }
     }
-    for fallback in [
-        r"C:\Windows\Fonts\segoeui.ttf",
-        r"C:\Windows\Fonts\arial.ttf",
-        r"C:\Windows\Fonts\consola.ttf",
-    ] {
-        if let Ok(bytes) = std::fs::read(fallback) {
+
+    #[cfg(windows)]
+    {
+        for fallback in [
+            r"C:\Windows\Fonts\segoeui.ttf",
+            r"C:\Windows\Fonts\arial.ttf",
+            r"C:\Windows\Fonts\consola.ttf",
+        ] {
+            if let Ok(bytes) = std::fs::read(fallback) {
+                return Ok(bytes);
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(bytes) = load_linux_font_bytes(font_path) {
             return Ok(bytes);
         }
     }
+
     Err(format!(
-        "could not locate requested font `{}` or Windows system fallback font",
+        "could not locate requested font `{}` or a supported system fallback font",
         font_path.unwrap_or("<default>")
     ))
+}
+
+#[cfg(target_os = "linux")]
+fn load_linux_font_bytes(font_path: Option<&str>) -> Option<Vec<u8>> {
+    use std::process::Command;
+
+    let requested_family = font_path
+        .and_then(|path| Path::new(path).file_stem())
+        .map(|stem| stem.to_string_lossy().replace(['_', '-'], " "));
+    let mut families = Vec::new();
+    if let Some(family) = requested_family
+        && !family.trim().is_empty()
+    {
+        families.push(family);
+    }
+    families.extend([
+        "DejaVu Sans".to_string(),
+        "Liberation Sans".to_string(),
+        "sans-serif".to_string(),
+    ]);
+
+    // Fontconfig resolves installed fonts by family name and supports distro-specific font layouts.
+    for family in families {
+        let output = Command::new("fc-match")
+            .args(["-f", "%{file}", &family])
+            .output();
+        let Ok(output) = output else {
+            break;
+        };
+        if !output.status.success() {
+            continue;
+        }
+        let path = String::from_utf8_lossy(&output.stdout);
+        let path = Path::new(path.trim());
+        if path.is_file()
+            && let Ok(bytes) = std::fs::read(path)
+            && !bytes.is_empty()
+        {
+            return Some(bytes);
+        }
+    }
+
+    // Minimal fallback locations for systems with fonts installed but no fc-match utility.
+    for fallback in [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/opentype/noto/NotoSans-Regular.ttf",
+    ] {
+        if let Ok(bytes) = std::fs::read(fallback)
+            && !bytes.is_empty()
+        {
+            return Some(bytes);
+        }
+    }
+    None
 }
