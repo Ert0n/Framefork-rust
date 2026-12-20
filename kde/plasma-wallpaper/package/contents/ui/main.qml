@@ -70,6 +70,19 @@ WallpaperItem {
     }
 
     Timer {
+        id: statusTimer
+        interval: 15000
+        repeat: true
+        running: true
+
+        onTriggered: {
+            if (daemon.daemonAvailable && !daemon.busy) {
+                daemon.getStatus();
+            }
+        }
+    }
+
+    Timer {
         id: displayUpdateTimer
         interval: 150
         repeat: false
