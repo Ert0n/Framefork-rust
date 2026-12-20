@@ -586,6 +586,7 @@ pub fn launch_detached_msi_upgrade(
     Ok(())
 }
 
+// Accept only the SHA-256 digest format returned by the GitHub Releases API.
 fn parse_sha256_digest(raw: Option<&str>) -> Option<String> {
     let digest = raw?.strip_prefix("sha256:")?;
     if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
