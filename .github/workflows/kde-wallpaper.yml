@@ -1,0 +1,53 @@
+name: KDE Plasma wallpaper package
+
+on:
+  pull_request:
+    paths:
+      - "kde/plasma-wallpaper/**"
+      - ".github/workflows/kde-wallpaper.yml"
+  push:
+    branches:
+      - feat/linux-kde-plasma-wallpaper
+    paths:
+      - "kde/plasma-wallpaper/**"
+      - ".github/workflows/kde-wallpaper.yml"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure package
+        run: cmake -S kde/plasma-wallpaper -B build/kde-wallpaper -DCMAKE_BUILD_TYPE=Release
+      - name: Build KPackage archive
+        run: cmake --build build/kde-wallpaper --target package
+      - name: Validate archive and metadata
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("build/kde-wallpaper/framefork-kde-wallpaper.zip")
+          assert archive.is_file(), f"missing archive: {archive}"
+
+          with zipfile.ZipFile(archive) as package:
+              names = set(package.namelist())
+              required = {
+                  "metadata.json",
+                  "contents/ui/main.qml",
+              }
+              missing = required - names
+              assert not missing, f"missing KPackage entries: {sorted(missing)}"
+              assert not any(name.startswith("package/") for name in names), (
+                  "KPackage archive must not contain a package/ prefix"
+              )
+              metadata = json.loads(package.read("metadata.json"))
+              assert metadata["KPackageStructure"] == "Plasma/Wallpaper"
+              assert metadata["KPlugin"]["Id"] == "org.framefork.kde"
+          PY
+      - name: Validate install tree
+        run: |
+          cmake --install build/kde-wallpaper --prefix "$RUNNER_TEMP/framefork-install"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/metadata.json"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/main.qml"
