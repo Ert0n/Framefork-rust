@@ -30,7 +30,7 @@ pub struct CatalogItem {
     pub audio_reactive: bool,
     /// Inline SVG data URI preview card.
     pub preview_data_uri: String,
-    /// True if already installed into `%LOCALAPPDATA%\frame-rust\catalog\<id>`.
+    /// True if already installed into the application data directory's catalog folder.
     pub installed: bool,
 }
 
