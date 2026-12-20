@@ -74,6 +74,7 @@ jobs:
           test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/main.qml"
           test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/bridge/qmldir"
           test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/bridge/libframeforkkdebridge.so"
+          test -f "$RUNNER_TEMP/framefork-install/share/systemd/user/framefork-kde-daemon.service"
           python3 - "$RUNNER_TEMP/framefork-install" <<'PY'
           import sys
           from pathlib import Path
