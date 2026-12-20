@@ -140,16 +140,25 @@ fn main() {
         }
         return;
     }
+    let portable_mode = match frame_ui::portable::initialize(&args) {
+        Ok(enabled) => enabled,
+        Err(err) => {
+            eprintln!("frame-ui portable startup error: {err}");
+            std::process::exit(1);
+        }
+    };
+
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "frame-ui — Live Wallpaper Engine Desktop Manager\n\
-             Usage: frame-ui [--minimized] [--devtools] [--no-resume] [--seconds N] [--config <path>]\n\n\
+             Usage: frame-ui [--portable] [--minimized] [--devtools] [--no-resume] [--seconds N] [--config <path>]\n\n\
              Flags:\n\
-               --minimized      Start directly in the system tray (0 MB UI RAM)\n\
-               --devtools       Enable WebView2 DevTools (F12)\n\
-               --no-resume      Do not auto-launch the saved default wallpaper on startup\n\
-               --seconds N      Auto-exit after N seconds (for smoke testing)\n\
-               --config <path>  Override settings.json path"
+               --portable      Store writable data beside the executable in data/\n\
+               --minimized     Start directly in the system tray (0 MB UI RAM)\n\
+               --devtools      Enable WebView2 DevTools (F12)\n\
+               --no-resume     Do not auto-launch the saved default wallpaper on startup\n\
+               --seconds N     Auto-exit after N seconds (for smoke testing)\n\
+               --config <path> Override settings.json path"
         );
         return;
     }
@@ -160,6 +169,7 @@ fn main() {
         auto_resume: !args.iter().any(|a| a == "--no-resume"),
         max_seconds: parse_u64_flag(&args, "--seconds"),
         config_path: parse_str_flag(&args, "--config").map(PathBuf::from),
+        portable_mode,
     };
 
     // Enforce single-instance for normal desktop launches: if another frame-rust is already
