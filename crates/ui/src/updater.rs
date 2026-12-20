@@ -343,7 +343,9 @@ where
 
     let final_total = bytes.len() as u64;
     if expected_total > 0 && final_total != expected_total {
-        let err = format!("downloaded installer size mismatch: expected {expected_total} bytes, got {final_total}");
+        let err = format!(
+            "downloaded installer size mismatch: expected {expected_total} bytes, got {final_total}"
+        );
         on_progress(UpdateDownloadProgress {
             stage: "error".to_string(),
             percent: 0,
@@ -838,7 +840,10 @@ mod tests {
             Some("frame-rust-v1.1.0-win64-setup.msi")
         );
         assert_eq!(res.msi_size_bytes, Some(6_098_944));
-        assert_eq!(res.msi_sha256.as_deref(), Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+        assert_eq!(
+            res.msi_sha256.as_deref(),
+            Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+        );
         assert!(res.msi_url.as_deref().unwrap().ends_with(".msi"));
 
         let sample_without_digest = sample.replace(
@@ -856,12 +861,19 @@ mod tests {
     #[test]
     fn parses_only_well_formed_sha256_asset_digests() {
         assert_eq!(
-            parse_sha256_digest(Some("sha256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF")),
+            parse_sha256_digest(Some(
+                "sha256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+            )),
             Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".to_string())
         );
         assert!(parse_sha256_digest(None).is_none());
         assert!(parse_sha256_digest(Some("sha256:bad")).is_none());
-        assert!(parse_sha256_digest(Some("md5:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")).is_none());
+        assert!(
+            parse_sha256_digest(Some(
+                "md5:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            ))
+            .is_none()
+        );
     }
 
     #[test]
