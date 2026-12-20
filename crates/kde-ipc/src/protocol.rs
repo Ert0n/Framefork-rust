@@ -86,9 +86,7 @@ impl DisplayInfo {
         if self.width > 32_768 || self.height > 32_768 {
             return Err("display dimensions exceed the supported limit".to_string());
         }
-        if !self.scale_factor.is_finite()
-            || !(0.25..=8.0).contains(&self.scale_factor)
-        {
+        if !self.scale_factor.is_finite() || !(0.25..=8.0).contains(&self.scale_factor) {
             return Err("display scale factor must be finite and between 0.25 and 8.0".to_string());
         }
 
