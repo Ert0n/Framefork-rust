@@ -144,6 +144,7 @@ pub fn trim_process_tree_working_sets() {
 
     trim_process_working_set();
     // SAFETY: GetCurrentProcessId is a read-only Win32 query.
+    // SAFETY: GetCurrentProcessId is a read-only Win32 query.
     let self_pid = unsafe { GetCurrentProcessId() };
     for pid in collect_descendant_pids(self_pid) {
         // SAFETY: OpenProcess requests only PROCESS_SET_QUOTA for our own child process.
