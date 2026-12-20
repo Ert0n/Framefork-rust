@@ -14,9 +14,9 @@ Last reviewed: 2026-12-20.
 
 | Branch | Current status |
 |---|---|
-| `main` | Contains the merged WebView hardening, MSI SHA-256 updater check, and CI workflow updates. |
-| `secure-web` | Synced with the current `main` source tree in merge commit `82255a92c22843eaf869f897e645eb3cbc539316`. |
-| `hardened-no-web` | Synced with the current `main` baseline while retaining `docs/HARDENED_NO_WEB_MIGRATION.md` in merge commit `cca965467234238c5b8d9b762db146928e46e69f`. It still has no browser-free application implementation. |
+| `main` | Contains the merged WebView hardening, MSI SHA-256 updater check, and CI workflow updates. Current head: `f85a87c8314be36a0239ce02d9cda01ccfb1a168`. |
+| `secure-web` | Synced with the validated `main` source tree in merge commit `5d76da9c6700e4b004e20d74aa4abe3e23e06304`. Latest Windows push CI passed. |
+| `hardened-no-web` | Synced with the validated `main` baseline while retaining `docs/HARDENED_NO_WEB_MIGRATION.md` in merge commit `8e1a6fa7ad630d170ebcc0f83a78844890f97f1b`. It still has no browser-free application implementation. Latest baseline Windows push CI passed. |
 | `fix/webview-protections` | PR #1 merged. |
 | `fix/updater-sha256` | PR #2 merged. |
 | `ci/variant-validation` | PR #3 merged. |
@@ -87,7 +87,7 @@ These rules were adopted as mandatory working constraints; they were not newly a
 - PR #1: merged after all Windows CI checks passed.
 - PR #2: merged after all Windows CI checks passed, including tests for the SHA-256 verification helper.
 - PR #3: merged after Windows CI passed on both PR and push events.
-- New push-triggered CI runs are also executing on the post-merge `main`, `secure-web`, and `hardened-no-web` heads. These branch-level runs should finish before calling the branches fully validated.
+- Post-merge Windows push CI passed on `main` (run #14), `secure-web` (run #15), and `hardened-no-web` (run #16). Each run passed formatting, Clippy, and workspace tests. The `hardened-no-web` result validates only the current workspace baseline; it does not validate a browser-free build because that implementation does not exist yet.
 - `hardened-no-web`: still needs native media rendering and a native desktop UI, plus a no-WebView-specific build and runtime checks showing no WebView2 processes.
 - The updater still needs independent provenance/signature verification, or an explicit, documented decision to accept the GitHub API digest as the trust anchor.
 
