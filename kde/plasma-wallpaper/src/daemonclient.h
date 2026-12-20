@@ -12,7 +12,7 @@ class QLocalSocket;
 
 namespace Framefork {
 
-class DaemonClient final : public QObject {
+class DaemonClient : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString socketPath READ socketPath WRITE setSocketPath NOTIFY socketPathChanged)
     Q_PROPERTY(bool daemonAvailable READ daemonAvailable NOTIFY daemonAvailableChanged)
