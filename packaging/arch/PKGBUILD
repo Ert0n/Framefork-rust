@@ -1,0 +1,31 @@
+# Maintainer: Framefork contributors
+pkgname=framefork-wallpaper
+pkgver=2.3.2.r0.g0000000
+pkgrel=1
+pkgdesc='Experimental X11 Wallpaper Engine scene renderer using Vulkan'
+arch=('x86_64')
+url='https://github.com/Ert0n/Framefork-rust'
+license=('MIT' 'Apache-2.0')
+depends=('vulkan-icd-loader' 'libx11' 'alsa-lib' 'fontconfig' 'ttf-dejavu')
+makedepends=('rust' 'cargo' 'git' 'pkgconf' 'gcc')
+optdepends=('vulkan-driver: Vulkan ICD implementation')
+source=("$pkgname::git+https://github.com/Ert0n/Framefork-rust.git#branch=linux/vulkan-render-foundation")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/$pkgname"
+  printf '2.3.2.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "$srcdir/$pkgname"
+  cargo build --release --locked --features linux-wallpaper -p frame-desktop-host --bin frame-linux-wallpaper
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+  install -Dm755 target/release/frame-linux-wallpaper "$pkgdir/usr/bin/frame-linux-wallpaper"
+  install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+  install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+  install -Dm644 docs/LINUX_PORT.md "$pkgdir/usr/share/doc/$pkgname/LINUX_PORT.md"
+}
