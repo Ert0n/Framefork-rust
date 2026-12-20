@@ -46,8 +46,6 @@ jobs:
   linux-render:
     name: Linux Vulkan renderer compile + tests
     runs-on: ubuntu-latest
-    env:
-      VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -68,8 +66,11 @@ jobs:
       - name: Verify formatting
         run: cargo fmt --all -- --check
 
+      - name: Inspect installed Vulkan ICD manifests
+        run: find /usr/share/vulkan -type f -name '*.json' -print
+
       - name: Verify Vulkan software adapter
-        run: vulkaninfo --summary
+        run: env -u VK_ICD_FILENAMES vulkaninfo --summary
 
       - name: Check Linux renderer and script crates
         run: cargo check --locked -p frame-render -p frame-script
