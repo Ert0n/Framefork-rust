@@ -86,7 +86,7 @@ install(
 
 install(
     FILES "${CMAKE_CURRENT_SOURCE_DIR}/systemd/framefork-kde-daemon.service"
-    DESTINATION "${CMAKE_INSTALL_LIBDIR}/systemd/user"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/systemd/user"
     COMPONENT kde-wallpaper
 )
 
