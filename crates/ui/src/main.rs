@@ -13,7 +13,13 @@ use frame_ui::{UiApp, UiAppConfig};
 fn attach_parent_console_if_cli(args: &[String]) {
     if args
         .iter()
-        .any(|a| a == "--help" || a == "-h" || a == "--probe-workshop" || a == "--probe-sources")
+        .any(|a| {
+            a == "--help"
+                || a == "-h"
+                || a == "--portable"
+                || a == "--probe-workshop"
+                || a == "--probe-sources"
+        })
     {
         // SAFETY: `AttachConsole(ATTACH_PARENT_PROCESS)` only attaches to an already-existing
         // parent terminal when CLI flags are explicitly passed; it never creates a new CMD window.
@@ -22,6 +28,24 @@ fn attach_parent_console_if_cli(args: &[String]) {
                 windows::Win32::System::Console::ATTACH_PARENT_PROCESS,
             );
         }
+    }
+}
+
+fn show_startup_error(message: &str) {
+    let message_wide: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+    let title_wide: Vec<u16> = "frame-rust startup error"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: Both strings are valid NUL-terminated UTF-16 buffers for the duration of the call.
+    unsafe {
+        let _ = windows::Win32::UI::WindowsAndMessaging::MessageBoxW(
+            None,
+            windows::core::PCWSTR::from_raw(message_wide.as_ptr()),
+            windows::core::PCWSTR::from_raw(title_wide.as_ptr()),
+            windows::Win32::UI::WindowsAndMessaging::MB_OK
+                | windows::Win32::UI::WindowsAndMessaging::MB_ICONERROR,
+        );
     }
 }
 
@@ -61,6 +85,15 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     #[cfg(not(debug_assertions))]
     attach_parent_console_if_cli(&args);
+
+    let portable_mode = match frame_ui::portable::initialize(&args) {
+        Ok(enabled) => enabled,
+        Err(err) => {
+            show_startup_error(&err);
+            eprintln!("frame-ui portable startup error: {err}");
+            std::process::exit(1);
+        }
+    };
 
     init_logging();
     if args.iter().any(|a| a == "--probe-workshop") {
@@ -140,14 +173,6 @@ fn main() {
         }
         return;
     }
-    let portable_mode = match frame_ui::portable::initialize(&args) {
-        Ok(enabled) => enabled,
-        Err(err) => {
-            eprintln!("frame-ui portable startup error: {err}");
-            std::process::exit(1);
-        }
-    };
-
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "frame-ui — Live Wallpaper Engine Desktop Manager\n\
