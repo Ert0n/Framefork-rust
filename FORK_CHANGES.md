@@ -14,7 +14,7 @@ Last reviewed: 2026-12-20.
 
 | Branch | Current status |
 |---|---|
-| `main` | Contains the WebView hardening, MSI SHA-256 updater check, CI workflow updates, and self-contained portable Windows mode. Current head: `3652e2831c770531d17fbbebabe3a465841d0c2e`. |
+| `main` | Contains the WebView hardening, MSI SHA-256 updater check, CI workflow updates, and self-contained portable Windows mode. |
 | `secure-web` | Synced with the validated `main` source tree in merge commit `5d76da9c6700e4b004e20d74aa4abe3e23e06304`. Latest Windows push CI passed. |
 | `hardened-no-web` | Synced with the validated `main` baseline while retaining `docs/HARDENED_NO_WEB_MIGRATION.md` in merge commit `8e1a6fa7ad630d170ebcc0f83a78844890f97f1b`. It still has no browser-free application implementation. Latest baseline Windows push CI passed. |
 | `fix/webview-protections` | PR #1 merged. |
