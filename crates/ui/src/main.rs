@@ -197,7 +197,12 @@ fn main() {
     // Enforce single-instance for normal desktop launches: if another frame-rust is already
     // running (even minimized to tray), wake & focus it and exit this duplicate process cleanly.
     let instance_guard = if config.max_seconds.is_none() {
-        match frame_ui::instance::SingleInstanceGuard::acquire() {
+        let acquired = if config.portable_mode {
+            frame_ui::instance::SingleInstanceGuard::acquire_portable()
+        } else {
+            frame_ui::instance::SingleInstanceGuard::acquire()
+        };
+        match acquired {
             Ok(Some(guard)) => Some(guard),
             Ok(None) => {
                 tracing::info!(
