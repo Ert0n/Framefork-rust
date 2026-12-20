@@ -10,6 +10,7 @@ on:
       - hardened-no-web
       - 'fix/**'
       - 'ci/**'
+      - 'linux/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -41,3 +42,32 @@ jobs:
 
       - name: Run workspace unit tests
         run: cargo test --workspace
+
+  linux-render:
+    name: Linux Vulkan renderer compile + tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux audio build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check Linux renderer and script crates
+        run: cargo check --locked -p frame-render -p frame-script
+
+      - name: Test Linux renderer crate
+        run: cargo test --locked -p frame-render
