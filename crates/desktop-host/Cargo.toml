@@ -10,7 +10,7 @@ workspace = true
 
 [features]
 default = []
-linux-wallpaper = ["dep:ctrlc", "dep:frame-audio", "dep:frame-render", "dep:frame-scene"]
+linux-wallpaper = ["dep:ctrlc", "dep:frame-audio", "dep:frame-render"]
 
 [[bin]]
 name = "frame-linux-wallpaper"
@@ -31,4 +31,3 @@ cc = "1.14.0"
 ctrlc = { version = "3.5.4", optional = true }
 frame-audio = { path = "../audio", optional = true }
 frame-render = { path = "../render", optional = true }
-frame-scene = { path = "../scene", optional = true }
