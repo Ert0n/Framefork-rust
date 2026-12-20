@@ -293,7 +293,13 @@ mod tests {
         fs::create_dir_all(parent).expect("test directory created");
         fs::write(&path, "keep me").expect("regular file created");
 
-        let error = UnixIpcServer::bind(&path).expect_err("regular file must not be replaced");
+        let error = match UnixIpcServer::bind(&path) {
+            Err(error) => error,
+            Ok(server) => {
+                drop(server);
+                panic!("regular file path was unexpectedly replaced by a socket");
+            }
+        };
         assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
         assert_eq!(fs::read_to_string(&path).expect("file remains"), "keep me");
 
