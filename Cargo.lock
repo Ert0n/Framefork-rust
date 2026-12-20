@@ -751,6 +751,10 @@ name = "frame-desktop-host"
 version = "2.3.2"
 dependencies = [
  "cc",
+ "ctrlc",
+ "frame-audio",
+ "frame-render",
+ "frame-scene",
  "raw-window-handle",
  "tracing",
  "windows 0.101.0",
