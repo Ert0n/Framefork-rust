@@ -35,14 +35,6 @@ unsafe extern "C" {
     fn XInitThreads() -> c_int;
     fn XOpenDisplay(display_name: *const c_char) -> *mut Display;
     fn XCloseDisplay(display: *mut Display) -> c_int;
-    fn frame_x11_get_screen_info(
-        display: *mut Display,
-        screen_out: *mut c_int,
-        root_out: *mut Window,
-        width_out: *mut c_int,
-        height_out: *mut c_int,
-        visual_id_out: *mut c_ulong,
-    );
     fn XCreateSimpleWindow(
         display: *mut Display,
         parent: Window,
@@ -74,6 +66,18 @@ unsafe extern "C" {
     fn XPending(display: *mut Display) -> c_int;
     fn XNextEvent(display: *mut Display, event: *mut XEvent) -> c_int;
     fn XDestroyWindow(display: *mut Display, window: Window) -> c_int;
+}
+
+#[link(name = "frame_x11_helpers", kind = "static")]
+unsafe extern "C" {
+    fn frame_x11_get_screen_info(
+        display: *mut Display,
+        screen_out: *mut c_int,
+        root_out: *mut Window,
+        width_out: *mut c_int,
+        height_out: *mut c_int,
+        visual_id_out: *mut c_ulong,
+    );
 }
 
 static X11_THREADS_INITIALIZED: OnceLock<bool> = OnceLock::new();
