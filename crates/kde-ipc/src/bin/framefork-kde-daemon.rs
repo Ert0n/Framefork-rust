@@ -101,6 +101,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let render_service = RenderService::start(runtime_dir, fps)?;
     let render_sender = render_service.sender();
+    let callback_render_sender = render_sender.clone();
     let callback_default_scene = default_scene.clone();
 
     let server = frame_kde_ipc::unix::UnixIpcServer::bind_with_observer(
@@ -112,7 +113,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             dispatch_request(
                 request,
                 response,
-                &render_sender,
+                &callback_render_sender,
                 callback_default_scene.as_deref(),
             );
         },
