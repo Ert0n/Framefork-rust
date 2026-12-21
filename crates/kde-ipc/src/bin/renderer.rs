@@ -117,12 +117,12 @@ impl RendererWorker {
     }
 
     fn run(mut self) {
-        loop {
+        'worker: loop {
             let wait = self.next_wait_duration();
             match self.receiver.recv_timeout(wait) {
                 Ok(command) => {
                     if self.handle_command(command) {
-                        break;
+                        break 'worker;
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -133,11 +133,11 @@ impl RendererWorker {
                 match self.receiver.try_recv() {
                     Ok(command) => {
                         if self.handle_command(command) {
-                            return;
+                            break 'worker;
                         }
                     }
                     Err(TryRecvError::Empty) => break,
-                    Err(TryRecvError::Disconnected) => return,
+                    Err(TryRecvError::Disconnected) => break 'worker,
                 }
             }
 
