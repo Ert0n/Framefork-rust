@@ -116,6 +116,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         },
     )?;
 
+    render_sender
+        .send(RenderCommand::CleanupStaleFrames)
+        .map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::BrokenPipe,
+                format!("renderer worker stopped before startup cleanup: {error}"),
+            )
+        })?;
+
     println!(
         "framefork-kde-daemon: listening on {} (protocol v{})",
         server.socket_path().display(),
