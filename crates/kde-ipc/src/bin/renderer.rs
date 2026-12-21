@@ -14,7 +14,10 @@ pub(crate) const DEFAULT_FPS: u32 = 30;
 
 #[derive(Debug)]
 pub(crate) enum RenderCommand {
-    RegisterDisplay(DisplayInfo),
+    RegisterDisplay {
+        display: DisplayInfo,
+        default_scene: Option<PathBuf>,
+    },
     LoadScene {
         display: DisplayInfo,
         scene_path: PathBuf,
@@ -67,6 +70,7 @@ struct OutputRenderer {
     started_at: Instant,
     next_frame_at: Instant,
     paused: bool,
+    last_seen: Instant,
     last_error: Option<String>,
 }
 
@@ -80,6 +84,7 @@ impl OutputRenderer {
             started_at: Instant::now(),
             next_frame_at: Instant::now(),
             paused: false,
+            last_seen: Instant::now(),
             last_error: None,
         }
     }
@@ -157,12 +162,15 @@ impl RendererWorker {
 
     fn handle_command(&mut self, command: RenderCommand) -> bool {
         match command {
-            RenderCommand::RegisterDisplay(display) => self.register_display(display),
+            RenderCommand::RegisterDisplay {
+                display,
+                default_scene,
+            } => self.register_display(display, default_scene),
             RenderCommand::LoadScene {
                 display,
                 scene_path,
             } => {
-                self.register_display(display.clone());
+                self.register_display(display.clone(), None);
                 self.load_scene(&display.id, scene_path);
             }
             RenderCommand::StopScene(display_id) => self.stop_scene(&display_id),
@@ -186,20 +194,26 @@ impl RendererWorker {
         false
     }
 
-    fn register_display(&mut self, display: DisplayInfo) {
+    fn register_display(&mut self, display: DisplayInfo, default_scene: Option<PathBuf>) {
         let display_id = display.id.clone();
+        let is_new = !self.outputs.contains_key(&display_id);
         let changed_size = self.outputs.get(&display_id).is_some_and(|output| {
             output.display.width != display.width || output.display.height != display.height
         });
 
         if let Some(output) = self.outputs.get_mut(&display_id) {
             output.display = display;
+            output.last_seen = Instant::now();
         } else {
             self.outputs
                 .insert(display_id.clone(), OutputRenderer::new(display));
         }
 
-        if changed_size
+        if is_new
+            && let Some(scene_path) = default_scene
+        {
+            self.load_scene(&display_id, scene_path);
+        } else if changed_size
             && let Some(scene_path) = self
                 .outputs
                 .get(&display_id)
@@ -297,10 +311,23 @@ impl RendererWorker {
     }
 
     fn render_due_frames(&mut self) {
+        let now = Instant::now();
+        let expired_ids: Vec<String> = self
+            .outputs
+            .iter()
+            .filter(|(_, output)| now.duration_since(output.last_seen) >= Duration::from_secs(60))
+            .map(|(display_id, _)| display_id.clone())
+            .collect();
+        for display_id in expired_ids {
+            if let Some(mut output) = self.outputs.remove(&display_id) {
+                output.remove_frame_file();
+                eprintln!("[Framefork] expired output lease and removed renderer for {display_id}");
+            }
+        }
+
         let Some(gpu) = self.gpu.as_ref() else {
             return;
         };
-        let now = Instant::now();
 
         for (display_id, output) in &mut self.outputs {
             if output.paused || output.renderer.is_none() || now < output.next_frame_at {
