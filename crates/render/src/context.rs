@@ -95,7 +95,10 @@ impl GpuContext {
     /// Creates a `wgpu::Instance` with the platform's configured graphics backends (DX12 on Windows, Vulkan elsewhere).
     #[must_use]
     pub fn create_instance(config: GpuContextConfig) -> wgpu::Instance {
+        #[cfg(windows)]
         let mut backend_options = wgpu::BackendOptions::default();
+        #[cfg(not(windows))]
+        let backend_options = wgpu::BackendOptions::default();
 
         #[cfg(windows)]
         {
