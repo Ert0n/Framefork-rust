@@ -94,20 +94,14 @@ impl UnixIpcServer {
 
     /// Binds the socket and invokes an observer after each validated request has
     /// updated daemon state. The callback runs outside the state mutex.
-    pub fn bind_with_observer<F>(
-        socket_path: impl AsRef<Path>,
-        observer: F,
-    ) -> io::Result<Self>
+    pub fn bind_with_observer<F>(socket_path: impl AsRef<Path>, observer: F) -> io::Result<Self>
     where
         F: Fn(&IpcRequest, &IpcResponse) + Send + Sync + 'static,
     {
         Self::bind_inner(socket_path.as_ref(), Some(Arc::new(observer)))
     }
 
-    fn bind_inner(
-        requested_path: &Path,
-        observer: Option<RequestObserver>,
-    ) -> io::Result<Self> {
+    fn bind_inner(requested_path: &Path, observer: Option<RequestObserver>) -> io::Result<Self> {
         let parent = requested_path
             .parent()
             .filter(|value| !value.as_os_str().is_empty())
