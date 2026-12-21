@@ -177,10 +177,8 @@ impl RendererWorker {
                     output.display = display;
                     output.last_seen = Instant::now();
                 } else {
-                    self.outputs.insert(
-                        display_id.clone(),
-                        OutputRenderer::new(display),
-                    );
+                    self.outputs
+                        .insert(display_id.clone(), OutputRenderer::new(display));
                 }
                 self.load_scene(&display_id, scene_path);
             }
