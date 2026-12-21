@@ -1,14 +1,19 @@
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use crate::protocol::{
     Command, DaemonStatus, DisplayState, IpcRequest, IpcResponse, PROTOCOL_VERSION,
     ResponsePayload, validate_display_id, validate_wallpaper_id,
 };
 
+/// A registered Plasma output must refresh its lease before this timeout expires.
+const DISPLAY_LEASE_TTL: Duration = Duration::from_secs(60);
+
 /// In-memory desired state controlled by the Plasma wallpaper instances.
 #[derive(Debug)]
 pub struct DaemonState {
     displays: BTreeMap<String, DisplayState>,
+    display_last_seen: BTreeMap<String, Instant>,
     master_volume: f32,
 }
 
@@ -16,6 +21,7 @@ impl Default for DaemonState {
     fn default() -> Self {
         Self {
             displays: BTreeMap::new(),
+            display_last_seen: BTreeMap::new(),
             master_volume: 1.0,
         }
     }
@@ -34,6 +40,8 @@ impl DaemonState {
                 ),
             );
         }
+
+        self.expire_stale_displays();
 
         match request.command {
             Command::Hello { client_name } => {
@@ -56,6 +64,7 @@ impl DaemonState {
                     return IpcResponse::failure(request_id, error);
                 }
                 let display_id = display.id.clone();
+                self.display_last_seen.insert(display_id.clone(), Instant::now());
                 match self.displays.get_mut(&display_id) {
                     Some(existing) => {
                         // Hotplug/scale/geometry changes update metadata without resetting
@@ -84,6 +93,7 @@ impl DaemonState {
                 }
                 // Removal is idempotent so duplicate hot-unplug notifications are harmless.
                 self.displays.remove(&display_id);
+                self.display_last_seen.remove(&display_id);
                 IpcResponse::success(
                     request_id,
                     ResponsePayload::DisplayUnregistered { display_id },
@@ -148,6 +158,21 @@ impl DaemonState {
                     status: self.snapshot(),
                 },
             ),
+        }
+    }
+
+    fn expire_stale_displays(&mut self) {
+        let now = Instant::now();
+        let expired_ids: Vec<String> = self
+            .display_last_seen
+            .iter()
+            .filter(|(_, last_seen)| now.duration_since(**last_seen) >= DISPLAY_LEASE_TTL)
+            .map(|(display_id, _)| display_id.clone())
+            .collect();
+
+        for display_id in expired_ids {
+            self.display_last_seen.remove(&display_id);
+            self.displays.remove(&display_id);
         }
     }
 
@@ -255,6 +280,33 @@ mod tests {
         assert_eq!(current.display.width, 2560);
         assert_eq!(current.wallpaper_id.as_deref(), Some("wallpaper-123"));
         assert!(current.paused);
+    }
+
+
+    #[test]
+    fn expires_display_when_its_registration_lease_is_stale() {
+        let mut state = DaemonState::default();
+        let registered = state.handle(IpcRequest::new(
+            1,
+            Command::RegisterDisplay { display: display() },
+        ));
+        assert!(registered.ok);
+        assert_eq!(state.snapshot().displays.len(), 1);
+
+        state.display_last_seen.insert(
+            "DP-1".to_string(),
+            Instant::now() - DISPLAY_LEASE_TTL - Duration::from_secs(1),
+        );
+
+        let hello = state.handle(IpcRequest::new(
+            2,
+            Command::Hello {
+                client_name: "test-client".to_string(),
+            },
+        ));
+        assert!(hello.ok);
+        assert!(state.snapshot().displays.is_empty());
+        assert!(!state.display_last_seen.contains_key("DP-1"));
     }
 
     #[test]
