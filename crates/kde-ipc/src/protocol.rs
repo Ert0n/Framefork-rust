@@ -223,8 +223,12 @@ pub(crate) fn validate_scene_path(value: &str) -> Result<String, String> {
 
     let canonical = fs::canonicalize(path)
         .map_err(|error| format!("cannot resolve scene path '{}': {error}", path.display()))?;
-    let metadata = fs::metadata(&canonical)
-        .map_err(|error| format!("cannot inspect scene path '{}': {error}", canonical.display()))?;
+    let metadata = fs::metadata(&canonical).map_err(|error| {
+        format!(
+            "cannot inspect scene path '{}': {error}",
+            canonical.display()
+        )
+    })?;
     let is_pkg = canonical
         .extension()
         .and_then(|extension| extension.to_str())
