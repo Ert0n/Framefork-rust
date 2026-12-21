@@ -265,11 +265,6 @@ impl RendererWorker {
             };
         drop(assets);
 
-        if let Some(output) = self.outputs.get_mut(display_id) {
-            output.renderer = None;
-            output.frame_file = None;
-        }
-
         let frame_file = match FrameFileWriter::create(&self.runtime_dir, display_id) {
             Ok(file) => file,
             Err(error) => {
@@ -279,7 +274,6 @@ impl RendererWorker {
         };
 
         if let Some(output) = self.outputs.get_mut(display_id) {
-            output.remove_frame_file();
             output.scene_path = Some(scene_path);
             output.renderer = Some(renderer);
             output.frame_file = Some(frame_file);
