@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QFile>
 #include <QPainter>
+#include <QMutexLocker>
 
 #include <array>
 #include <cerrno>
@@ -84,7 +85,6 @@ namespace Framefork {
 FrameImageItem::FrameImageItem(QQuickItem *parent)
     : QQuickPaintedItem(parent)
 {
-    setOpaquePainting(true);
     m_pollTimer.setInterval(33);
     connect(&m_pollTimer, &QTimer::timeout, this, [this]() { refreshFrame(); });
     m_pollTimer.start();
@@ -115,8 +115,13 @@ bool FrameImageItem::frameAvailable() const
 
 void FrameImageItem::paint(QPainter *painter)
 {
-    if (!m_image.isNull()) {
-        painter->drawImage(boundingRect(), m_image);
+    QImage image;
+    {
+        QMutexLocker lock(&m_imageMutex);
+        image = m_image;
+    }
+    if (!image.isNull()) {
+        painter->drawImage(boundingRect(), image);
     }
 }
 
@@ -131,6 +136,7 @@ void FrameImageItem::refreshFrame()
     const int fd = ::open(encodedPath.constData(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
         if (errno == ENOENT) {
+            m_lastSequence = 0;
             clearFrame();
         }
         return;
@@ -198,7 +204,10 @@ void FrameImageItem::refreshFrame()
 
     // Copy before releasing the file lock; the renderer may publish the next frame
     // immediately after this read completes.
-    m_image = image.copy();
+    {
+        QMutexLocker lock(&m_imageMutex);
+        m_image = image.copy();
+    }
     m_lastSequence = sequence;
     setFrameAvailable(true);
     update();
@@ -215,8 +224,12 @@ void FrameImageItem::setFrameAvailable(bool available)
 
 void FrameImageItem::clearFrame()
 {
-    const bool hadImage = !m_image.isNull();
-    m_image = QImage();
+    bool hadImage = false;
+    {
+        QMutexLocker lock(&m_imageMutex);
+        hadImage = !m_image.isNull();
+        m_image = QImage();
+    }
     setFrameAvailable(false);
     if (hadImage) {
         update();
