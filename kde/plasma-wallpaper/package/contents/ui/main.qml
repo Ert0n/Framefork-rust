@@ -69,15 +69,17 @@ WallpaperItem {
         }
     }
 
+    // Re-registering the output renews its daemon-side lease.
+    // The daemon removes outputs that have not refreshed within 60 seconds.
     Timer {
-        id: statusTimer
+        id: displayLeaseTimer
         interval: 15000
         repeat: true
         running: true
 
         onTriggered: {
             if (daemon.daemonAvailable && !daemon.busy) {
-                daemon.getStatus();
+                root.registerOutput();
             }
         }
     }
