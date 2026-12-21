@@ -59,7 +59,7 @@ public:
     explicit LockedFile(int fd)
         : m_fd(fd)
     {
-        m_locked = (::flock(m_fd, LOCK_SH) == 0);
+        m_locked = (::flock(m_fd, LOCK_SH | LOCK_NB) == 0);
     }
 
     ~LockedFile()
@@ -133,7 +133,8 @@ void FrameImageItem::refreshFrame()
     }
 
     const QByteArray encodedPath = QFile::encodeName(m_framePath);
-    const int fd = ::open(encodedPath.constData(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    const int fd = ::open(
+        encodedPath.constData(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) {
         if (errno == ENOENT) {
             m_lastSequence = 0;
@@ -148,7 +149,7 @@ void FrameImageItem::refreshFrame()
     }
 
     struct stat fileInfo {};
-    if (::fstat(fd, &fileInfo) != 0
+    if (::fstat(fd, &fileInfo) != 0 || !S_ISREG(fileInfo.st_mode)
         || fileInfo.st_size < static_cast<off_t>(kHeaderBytes)) {
         clearFrame();
         return;
