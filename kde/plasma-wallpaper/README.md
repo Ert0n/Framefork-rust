@@ -122,7 +122,7 @@ wallpaper loading and multi-monitor hotplug behaviour. Useful logs:
 ## Remaining integration work
 
 1. Add reliable display leases/cleanup when a Plasma wallpaper instance is destroyed.
-2. Connect an off-screen wgpu render target to the shared Rust scene renderer.
-3. Add shared-memory frame transport, then evaluate DMA-BUF.
-4. Connect PipeWire capture and the shared audio spectrum analyzer.
+2. Add daemon-side renderer orchestration: resolve scene assets, retain a renderer per output and drive frame timing.
+3. Add shared-memory frame transport from the existing off-screen RGBA renderer to the Qt/Plasma surface, then evaluate DMA-BUF.
+4. Connect PipeWire capture and MPRIS media metadata; add a Linux embedded-video decoder.
 5. Validate package discovery and multi-monitor hotplug in a real Plasma 6 session.
