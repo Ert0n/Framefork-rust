@@ -398,3 +398,20 @@ impl GpuContext {
         })
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::{GpuContextConfig, GraphicsBackendPreference};
+
+    #[test]
+    fn default_graphics_backend_matches_the_platform() {
+        let config = GpuContextConfig::default();
+
+        #[cfg(windows)]
+        assert_eq!(config.backend, GraphicsBackendPreference::Dx12);
+
+        #[cfg(not(windows))]
+        assert_eq!(config.backend, GraphicsBackendPreference::Vulkan);
+    }
+}
