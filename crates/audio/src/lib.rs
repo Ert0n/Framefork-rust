@@ -1,5 +1,8 @@
-//! WASAPI loopback audio capture and FFT spectrum extraction matching
-//! Wallpaper Engine's 128-band stereo audio array format.
+//! Audio analysis and platform media adapters for Wallpaper Engine scenes.
+//!
+//! Windows uses WASAPI loopback capture and SMTC media sessions. Other platforms
+//! currently expose explicit silent/no-session placeholders until PipeWire and
+//! MPRIS backends are implemented. The 128-band stereo FFT itself is portable.
 
 pub mod fft;
 #[cfg(windows)]
