@@ -1,7 +1,10 @@
-import QtQml
+import QtQuick
 import "package/contents/ui/bridge" as FrameforkBridge
 
-QtObject {
+Item {
     property var daemonClient: FrameforkBridge.DaemonClient {}
-    property var frameImage: FrameforkBridge.FrameImageItem {}
+
+    FrameforkBridge.FrameImageItem {
+        objectName: "frameImage"
+    }
 }
