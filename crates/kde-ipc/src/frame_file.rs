@@ -177,7 +177,9 @@ impl FileLock {
 
 impl Drop for FileLock {
     fn drop(&mut self) {
-        // Closing the descriptor also releases flock if unlock itself fails.
+        // SAFETY: FileLock owns a live descriptor for this file until after Drop returns.
+        // flock accepts any valid open-file descriptor; LOCK_UN releases this process's lock.
+        // Closing the descriptor also releases the lock if this explicit unlock fails.
         let _ = unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_UN) };
     }
 }
