@@ -10,7 +10,7 @@ use frame_kde_ipc::DisplayInfo;
 use frame_render::{GpuContext, GpuContextConfig, SceneAssetSource, SceneRenderer};
 
 const MAX_RENDER_PIXELS: u64 = 33_554_432;
-const DEFAULT_FPS: u32 = 30;
+pub(crate) const DEFAULT_FPS: u32 = 30;
 
 pub(crate) enum RenderCommand {
     RegisterDisplay(DisplayInfo),
@@ -51,7 +51,7 @@ impl RenderService {
 
 impl Drop for RenderService {
     fn drop(&mut self) {
-        let _ = self.sender.try_send(RenderCommand::Shutdown);
+        let _ = self.sender.send(RenderCommand::Shutdown);
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
@@ -66,7 +66,6 @@ struct OutputRenderer {
     started_at: Instant,
     next_frame_at: Instant,
     paused: bool,
-    frame_count: u64,
     last_error: Option<String>,
 }
 
@@ -80,7 +79,6 @@ impl OutputRenderer {
             started_at: Instant::now(),
             next_frame_at: Instant::now(),
             paused: false,
-            frame_count: 0,
             last_error: None,
         }
     }
@@ -267,6 +265,11 @@ impl RendererWorker {
             };
         drop(assets);
 
+        if let Some(output) = self.outputs.get_mut(display_id) {
+            output.renderer = None;
+            output.frame_file = None;
+        }
+
         let frame_file = match FrameFileWriter::create(&self.runtime_dir, display_id) {
             Ok(file) => file,
             Err(error) => {
@@ -282,7 +285,6 @@ impl RendererWorker {
             output.frame_file = Some(frame_file);
             output.started_at = Instant::now();
             output.next_frame_at = Instant::now();
-            output.frame_count = 0;
             output.last_error = None;
             eprintln!(
                 "[Framefork] scene loaded for {display_id}: {scene_label} ({width}x{height})"
@@ -333,7 +335,6 @@ impl RendererWorker {
                         });
                     match result {
                         Ok(_) => {
-                            output.frame_count += 1;
                             output.last_error = None;
                         }
                         Err(error) => {
