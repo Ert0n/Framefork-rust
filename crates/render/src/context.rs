@@ -399,7 +399,6 @@ impl GpuContext {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::{GpuContextConfig, GraphicsBackendPreference};
