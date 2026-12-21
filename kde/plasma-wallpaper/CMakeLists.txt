@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network Qml)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network Qml Quick)
 
 set(FRAMEFORK_PLUGIN_ID "org.framefork.kde")
 set(FRAMEFORK_PACKAGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/package")
@@ -30,6 +30,8 @@ file(MAKE_DIRECTORY "${FRAMEFORK_PLUGIN_OUTPUT_DIR}")
 add_library(frameforkkdebridge MODULE
     src/daemonclient.h
     src/daemonclient.cpp
+    src/frameimageitem.h
+    src/frameimageitem.cpp
     src/qmlplugin.cpp
 )
 
@@ -39,6 +41,7 @@ target_link_libraries(frameforkkdebridge
         Qt6::Gui
         Qt6::Network
         Qt6::Qml
+        Qt6::Quick
 )
 
 target_include_directories(frameforkkdebridge PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -57,7 +60,7 @@ if(BUILD_TESTING)
     )
 
     add_executable(framefork-kde-qml-smoke tests/qml-smoke.cpp)
-    target_link_libraries(framefork-kde-qml-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
+    target_link_libraries(framefork-kde-qml-smoke PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
     add_dependencies(framefork-kde-qml-smoke frameforkkdebridge)
 
     add_test(
