@@ -3,18 +3,18 @@ mod renderer;
 
 #[cfg(unix)]
 use std::env;
+use std::process::ExitCode;
 #[cfg(unix)]
 use std::io;
 #[cfg(unix)]
 use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use std::sync::mpsc::SyncSender;
-use std::process::ExitCode;
 
 #[cfg(unix)]
 use frame_kde_ipc::{Command, IpcRequest, IpcResponse, ResponsePayload};
 #[cfg(unix)]
-use renderer::{RenderCommand, RenderService, DEFAULT_FPS, validate_default_scene_path};
+use renderer::{DEFAULT_FPS, RenderCommand, RenderService, validate_default_scene_path};
 
 #[cfg(unix)]
 fn main() -> ExitCode {
@@ -55,8 +55,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let value = args.next().ok_or_else(|| {
                 io::Error::new(io::ErrorKind::InvalidInput, "--scene requires a path")
             })?;
-            default_scene = Some(validate_default_scene_path(Path::new(&value.to_string_lossy()))
-                .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?);
+            default_scene = Some(
+                validate_default_scene_path(Path::new(&value.to_string_lossy()))
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?,
+            );
             continue;
         }
         if argument == "--fps" {
@@ -92,9 +94,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             )
         })?;
 
-    let socket_path = socket_path.unwrap_or_else(|| {
-        runtime_dir.join("framefork").join("daemon.sock")
-    });
+    let socket_path =
+        socket_path.unwrap_or_else(|| runtime_dir.join("framefork").join("daemon.sock"));
 
     let render_service = RenderService::start(runtime_dir, fps)?;
     let render_sender = render_service.sender();
@@ -106,12 +107,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if !response.ok {
                 return;
             }
-            dispatch_request(
-                request,
-                response,
-                &render_sender,
-                callback_default_scene.as_deref(),
-            );
+            dispatch_request(request, response, &render_sender, callback_default_scene.as_deref());
         },
     )?;
 
@@ -169,10 +165,7 @@ fn dispatch_request(
             queue_render(sender, RenderCommand::StopScene(display_id.clone()));
         }
         Command::UnregisterDisplay { display_id } => {
-            queue_render(
-                sender,
-                RenderCommand::UnregisterDisplay(display_id.clone()),
-            );
+            queue_render(sender, RenderCommand::UnregisterDisplay(display_id.clone()));
         }
         Command::SetPaused { display_id, paused } => {
             queue_render(
