@@ -91,6 +91,7 @@ jobs:
           service = services[0].read_text()
           assert "ExecStart=%h/.local/bin/framefork-kde-daemon" in service
           assert "Restart=on-failure" in service
+          assert "After=default.target" not in service
           PY
       - name: Validate daemon-only install component
         run: |
