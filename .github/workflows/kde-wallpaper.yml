@@ -72,6 +72,9 @@ jobs:
               qml = package.read("contents/ui/main.qml").decode()
               assert 'import "bridge" as FrameforkBridge' in qml
               assert "daemon.registerDisplay(" in qml
+              assert "FrameforkBridge.FrameImageItem" in qml
+              smoke = package.read("contents/ui/bridge/qmldir").decode()
+              assert "plugin frameforkkdebridge" in smoke
           PY
       - name: Validate install tree
         run: |
@@ -113,6 +116,12 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Check Linux renderer and video crates
         run: cargo check -p frame-render -p frame-video --locked
+      - name: Build KDE daemon with its scene renderer
+        run: cargo check -p frame-kde-ipc --features renderer --bin framefork-kde-daemon --locked
+      - name: Test daemon RGBA frame-file transport
+        run: cargo test -p frame-kde-ipc --features renderer --lib frame_file::tests --locked
+      - name: Run daemon renderer Clippy
+        run: cargo clippy -p frame-kde-ipc --features renderer --bin framefork-kde-daemon --locked -- -D warnings
       - name: Test platform graphics backend default
         run: cargo test -p frame-render --lib context::tests::default_graphics_backend_matches_the_platform --locked
       - name: Render a synthetic scene with Vulkan software adapter
