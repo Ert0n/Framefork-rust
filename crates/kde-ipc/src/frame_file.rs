@@ -157,23 +157,25 @@ impl FrameFileWriter {
     }
 }
 
-struct FileLock<'a> {
-    file: &'a File,
+struct FileLock {
+    file: File,
 }
 
-impl<'a> FileLock<'a> {
-    fn exclusive(file: &'a File) -> io::Result<Self> {
-        lock_file(file, libc::LOCK_EX)?;
-        Ok(Self { file })
+impl FileLock {
+    fn exclusive(file: &File) -> io::Result<Self> {
+        let lock_handle = file.try_clone()?;
+        lock_file(&lock_handle, libc::LOCK_EX)?;
+        Ok(Self { file: lock_handle })
     }
 
-    fn shared(file: &'a File) -> io::Result<Self> {
-        lock_file(file, libc::LOCK_SH)?;
-        Ok(Self { file })
+    fn shared(file: &File) -> io::Result<Self> {
+        let lock_handle = file.try_clone()?;
+        lock_file(&lock_handle, libc::LOCK_SH)?;
+        Ok(Self { file: lock_handle })
     }
 }
 
-impl Drop for FileLock<'_> {
+impl Drop for FileLock {
     fn drop(&mut self) {
         // Closing the descriptor also releases flock if unlock itself fails.
         let _ = unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_UN) };
