@@ -7,6 +7,9 @@
 mod protocol;
 mod state;
 
+#[cfg(all(unix, feature = "renderer"))]
+pub mod frame_file;
+
 #[cfg(unix)]
 pub mod unix;
 
