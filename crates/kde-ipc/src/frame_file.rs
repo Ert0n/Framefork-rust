@@ -60,10 +60,23 @@ impl FrameFileWriter {
             .open(&path)?;
         file.set_permissions(fs::Permissions::from_mode(0o600))?;
 
+        let mut sequence = 0;
+        if file.metadata()?.len() >= HEADER_LEN as u64 {
+            let _lock = FileLock::shared(&file)?;
+            let mut header = [0u8; HEADER_LEN];
+            let mut reader = &file;
+            if reader.read_exact(&mut header).is_ok()
+                && &header[0..8] == MAGIC
+                && u32::from_le_bytes(header[8..12].try_into().unwrap()) == FORMAT_VERSION
+            {
+                sequence = u64::from_le_bytes(header[24..32].try_into().unwrap());
+            }
+        }
+
         Ok(Self {
             file,
             path,
-            sequence: 0,
+            sequence,
         })
     }
 
@@ -149,7 +162,6 @@ impl<'a> FileLock<'a> {
         Ok(Self { file })
     }
 
-    #[cfg(test)]
     fn shared(file: &'a File) -> io::Result<Self> {
         lock_file(file, libc::LOCK_SH)?;
         Ok(Self { file })
