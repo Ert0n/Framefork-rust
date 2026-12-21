@@ -236,7 +236,10 @@ impl RendererWorker {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().is_none_or(|extension| extension != "ffrgba") {
+            if path
+                .extension()
+                .is_none_or(|extension| extension != "ffrgba")
+            {
                 continue;
             }
             if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
