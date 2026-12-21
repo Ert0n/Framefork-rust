@@ -9,6 +9,18 @@ description = "Versioned local IPC protocol for the Framefork KDE runtime"
 [lints]
 workspace = true
 
+[features]
+default = []
+renderer = ["dep:frame-render", "dep:libc", "dep:sha2"]
+
+[[bin]]
+name = "framefork-kde-daemon"
+path = "src/bin/framefork-kde-daemon.rs"
+required-features = ["renderer"]
+
 [dependencies]
+frame-render = { path = "../render", optional = true }
+libc = { version = "0.2.183", optional = true }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = { version = "0.11.3", optional = true }
