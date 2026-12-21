@@ -224,6 +224,7 @@ impl DaemonState {
         for display_id in expired_ids {
             self.display_last_seen.remove(&display_id);
             self.displays.remove(&display_id);
+            self.scene_paths.remove(&display_id);
         }
     }
 
@@ -357,6 +358,62 @@ mod tests {
         assert!(hello.ok);
         assert!(state.snapshot().displays.is_empty());
         assert!(!state.display_last_seen.contains_key("DP-1"));
+    }
+
+    #[test]
+    fn loads_and_stops_a_scene_without_unregistering_the_output() {
+        let scene_dir = std::env::temp_dir().join(format!(
+            "framefork-kde-scene-state-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&scene_dir).expect("create scene directory");
+        let canonical = std::fs::canonicalize(&scene_dir).expect("canonical scene directory");
+        let mut state = DaemonState::default();
+
+        let loaded = state.handle(IpcRequest::new(
+            1,
+            Command::SetScene {
+                display: display(),
+                scene_path: canonical.to_string_lossy().into_owned(),
+            },
+        ));
+        assert!(loaded.ok);
+        assert_eq!(
+            state.scene_paths.get("DP-1").map(String::as_str),
+            Some(canonical.to_string_lossy().as_ref())
+        );
+
+        let stopped = state.handle(IpcRequest::new(
+            2,
+            Command::StopScene {
+                display_id: "DP-1".to_string(),
+            },
+        ));
+        assert!(stopped.ok);
+        assert!(!state.scene_paths.contains_key("DP-1"));
+        assert_eq!(state.snapshot().displays.len(), 1);
+
+        std::fs::remove_dir_all(scene_dir).expect("remove scene directory");
+    }
+
+    #[test]
+    fn rejects_relative_and_missing_scene_paths() {
+        let mut state = DaemonState::default();
+        for (request_id, scene_path) in [
+            (1, "relative/scene"),
+            (2, "/definitely/not/a/framefork/scene"),
+        ] {
+            let response = state.handle(IpcRequest::new(
+                request_id,
+                Command::SetScene {
+                    display: display(),
+                    scene_path: scene_path.to_string(),
+                },
+            ));
+            assert!(!response.ok);
+        }
+        assert!(state.scene_paths.is_empty());
+        assert!(state.snapshot().displays.is_empty());
     }
 
     #[test]
