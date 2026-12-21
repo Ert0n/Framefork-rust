@@ -2,8 +2,6 @@
 mod renderer;
 
 #[cfg(unix)]
-use std::collections::HashSet;
-#[cfg(unix)]
 use std::env;
 #[cfg(unix)]
 use std::io;
@@ -11,8 +9,6 @@ use std::io;
 use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use std::sync::mpsc::SyncSender;
-#[cfg(unix)]
-use std::sync::{Arc, Mutex};
 use std::process::ExitCode;
 
 #[cfg(unix)]
@@ -102,8 +98,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let render_service = RenderService::start(runtime_dir, fps)?;
     let render_sender = render_service.sender();
-    let active_displays = Arc::new(Mutex::new(HashSet::<String>::new()));
-    let callback_displays = Arc::clone(&active_displays);
     let callback_default_scene = default_scene.clone();
 
     let server = frame_kde_ipc::unix::UnixIpcServer::bind_with_observer(
@@ -115,7 +109,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             dispatch_request(
                 request,
                 &render_sender,
-                &callback_displays,
                 callback_default_scene.as_deref(),
             );
         },
@@ -143,35 +136,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 fn dispatch_request(
     request: &IpcRequest,
     sender: &SyncSender<RenderCommand>,
-    active_displays: &Arc<Mutex<HashSet<String>>>,
     default_scene: Option<&Path>,
 ) {
     match &request.command {
         Command::RegisterDisplay { display } => {
-            queue_render(sender, RenderCommand::RegisterDisplay(display.clone()));
-            let is_new = active_displays
-                .lock()
-                .map(|mut active| active.insert(display.id.clone()))
-                .unwrap_or(false);
-            if is_new
-                && let Some(scene_path) = default_scene
-            {
-                queue_render(
-                    sender,
-                    RenderCommand::LoadScene {
-                        display: display.clone(),
-                        scene_path: scene_path.to_path_buf(),
-                    },
-                );
-            }
+            queue_render(
+                sender,
+                RenderCommand::RegisterDisplay {
+                    display: display.clone(),
+                    default_scene: default_scene.map(Path::to_path_buf),
+                },
+            );
         }
         Command::SetScene {
             display,
             scene_path,
         } => {
-            if let Ok(mut active) = active_displays.lock() {
-                active.insert(display.id.clone());
-            }
             queue_render(
                 sender,
                 RenderCommand::LoadScene {
@@ -184,9 +164,6 @@ fn dispatch_request(
             queue_render(sender, RenderCommand::StopScene(display_id.clone()));
         }
         Command::UnregisterDisplay { display_id } => {
-            if let Ok(mut active) = active_displays.lock() {
-                active.remove(display_id);
-            }
             queue_render(
                 sender,
                 RenderCommand::UnregisterDisplay(display_id.clone()),
