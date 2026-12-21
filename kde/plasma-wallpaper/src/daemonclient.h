@@ -42,6 +42,16 @@ public:
     Q_INVOKABLE void setPaused(const QString &displayId, bool paused);
     Q_INVOKABLE void setMasterVolume(double volume);
     Q_INVOKABLE void getStatus();
+    Q_INVOKABLE void loadScene(const QString &displayId,
+                               const QString &name,
+                               int x,
+                               int y,
+                               int width,
+                               int height,
+                               double scaleFactor,
+                               const QString &scenePath);
+    Q_INVOKABLE void stopScene(const QString &displayId);
+    Q_INVOKABLE QString framePathForDisplay(const QString &displayId) const;
 
 signals:
     void socketPathChanged();
