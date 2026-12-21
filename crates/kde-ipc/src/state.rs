@@ -132,10 +132,7 @@ impl DaemonState {
                     return IpcResponse::failure(request_id, error);
                 }
                 self.scene_paths.remove(&display_id);
-                IpcResponse::success(
-                    request_id,
-                    ResponsePayload::SceneStopped { display_id },
-                )
+                IpcResponse::success(request_id, ResponsePayload::SceneStopped { display_id })
             }
             Command::UnregisterDisplay { display_id } => {
                 if let Err(error) = validate_display_id(&display_id) {
@@ -362,10 +359,8 @@ mod tests {
 
     #[test]
     fn loads_and_stops_a_scene_without_unregistering_the_output() {
-        let scene_dir = std::env::temp_dir().join(format!(
-            "framefork-kde-scene-state-{}",
-            std::process::id()
-        ));
+        let scene_dir =
+            std::env::temp_dir().join(format!("framefork-kde-scene-state-{}", std::process::id()));
         std::fs::create_dir_all(&scene_dir).expect("create scene directory");
         let canonical = std::fs::canonicalize(&scene_dir).expect("canonical scene directory");
         let mut state = DaemonState::default();
