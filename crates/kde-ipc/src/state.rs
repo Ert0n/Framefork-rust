@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use crate::protocol::{
     Command, DaemonStatus, DisplayState, IpcRequest, IpcResponse, PROTOCOL_VERSION,
-    ResponsePayload, validate_display_id, validate_wallpaper_id,
+    ResponsePayload, validate_display_id, validate_scene_path, validate_wallpaper_id,
 };
 
 /// A registered Plasma output must refresh its lease before this timeout expires.
@@ -14,6 +14,7 @@ const DISPLAY_LEASE_TTL: Duration = Duration::from_secs(60);
 pub struct DaemonState {
     displays: BTreeMap<String, DisplayState>,
     display_last_seen: BTreeMap<String, Instant>,
+    scene_paths: BTreeMap<String, String>,
     master_volume: f32,
 }
 
@@ -22,6 +23,7 @@ impl Default for DaemonState {
         Self {
             displays: BTreeMap::new(),
             display_last_seen: BTreeMap::new(),
+            scene_paths: BTreeMap::new(),
             master_volume: 1.0,
         }
     }
@@ -88,6 +90,53 @@ impl DaemonState {
                     ResponsePayload::DisplayRegistered { display_id },
                 )
             }
+            Command::SetScene {
+                display,
+                scene_path,
+            } => {
+                if let Err(error) = display.validate() {
+                    return IpcResponse::failure(request_id, error);
+                }
+                let canonical_path = match validate_scene_path(&scene_path) {
+                    Ok(path) => path,
+                    Err(error) => return IpcResponse::failure(request_id, error),
+                };
+                let display_id = display.id.clone();
+                self.display_last_seen
+                    .insert(display_id.clone(), Instant::now());
+                match self.displays.get_mut(&display_id) {
+                    Some(existing) => existing.display = display,
+                    None => {
+                        self.displays.insert(
+                            display_id.clone(),
+                            DisplayState {
+                                display,
+                                wallpaper_id: None,
+                                paused: false,
+                            },
+                        );
+                    }
+                }
+                self.scene_paths
+                    .insert(display_id.clone(), canonical_path.clone());
+                IpcResponse::success(
+                    request_id,
+                    ResponsePayload::SceneLoadRequested {
+                        display_id,
+                        scene_path: canonical_path,
+                    },
+                )
+            }
+            Command::StopScene { display_id } => {
+                if let Err(error) = validate_display_id(&display_id) {
+                    return IpcResponse::failure(request_id, error);
+                }
+                self.scene_paths.remove(&display_id);
+                IpcResponse::success(
+                    request_id,
+                    ResponsePayload::SceneStopped { display_id },
+                )
+            }
             Command::UnregisterDisplay { display_id } => {
                 if let Err(error) = validate_display_id(&display_id) {
                     return IpcResponse::failure(request_id, error);
@@ -95,6 +144,7 @@ impl DaemonState {
                 // Removal is idempotent so duplicate hot-unplug notifications are harmless.
                 self.displays.remove(&display_id);
                 self.display_last_seen.remove(&display_id);
+                self.scene_paths.remove(&display_id);
                 IpcResponse::success(
                     request_id,
                     ResponsePayload::DisplayUnregistered { display_id },
