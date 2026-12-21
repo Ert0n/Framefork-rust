@@ -3,11 +3,11 @@ mod renderer;
 
 #[cfg(unix)]
 use std::env;
-use std::process::ExitCode;
 #[cfg(unix)]
 use std::io;
 #[cfg(unix)]
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 #[cfg(unix)]
 use std::sync::mpsc::SyncSender;
 
@@ -107,7 +107,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if !response.ok {
                 return;
             }
-            dispatch_request(request, response, &render_sender, callback_default_scene.as_deref());
+            dispatch_request(
+                request,
+                response,
+                &render_sender,
+                callback_default_scene.as_deref(),
+            );
         },
     )?;
 
@@ -150,7 +155,9 @@ fn dispatch_request(
             let Some(ResponsePayload::SceneLoadRequested { scene_path, .. }) =
                 response.data.as_ref()
             else {
-                eprintln!("framefork-kde-daemon: validated SetScene response is missing its canonical path");
+                eprintln!(
+                    "framefork-kde-daemon: validated SetScene response is missing its canonical path"
+                );
                 return;
             };
             queue_render(
