@@ -756,6 +756,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frame-kde-ipc"
+version = "2.3.2"
+dependencies = [
+ "frame-render",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "frame-pkg"
 version = "2.3.2"
 dependencies = [

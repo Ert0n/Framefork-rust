@@ -1,0 +1,14 @@
+[Unit]
+Description=Framefork KDE control-plane daemon
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/framefork-kde-daemon
+Restart=on-failure
+RestartSec=2s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

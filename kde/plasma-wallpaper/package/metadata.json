@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "org.framefork.kde",
+        "Name": "Framefork",
+        "Description": "Live wallpapers powered by the Framefork Rust engine",
+        "Icon": "preferences-desktop-wallpaper",
+        "License": "MIT OR Apache-2.0",
+        "Version": "0.1.0",
+        "Website": "https://github.com/Ert0n/Framefork-rust",
+        "Authors": [
+            {
+                "Name": "Framefork contributors"
+            }
+        ]
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

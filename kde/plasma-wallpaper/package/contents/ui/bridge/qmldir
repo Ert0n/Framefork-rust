@@ -1,0 +1,2 @@
+module Framefork.KdeBridge
+plugin frameforkkdebridge

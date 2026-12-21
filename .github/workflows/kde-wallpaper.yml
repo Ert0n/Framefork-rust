@@ -1,0 +1,141 @@
+name: KDE Plasma wallpaper package
+
+on:
+  pull_request:
+    paths:
+      - "kde/plasma-wallpaper/**"
+      - "crates/kde-ipc/**"
+      - "crates/video/**"
+      - "crates/audio/**"
+      - "crates/render/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/kde-wallpaper.yml"
+  push:
+    branches:
+      - feat/linux-kde-plasma-wallpaper
+    paths:
+      - "kde/plasma-wallpaper/**"
+      - "crates/kde-ipc/**"
+      - "crates/video/**"
+      - "crates/audio/**"
+      - "crates/render/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/kde-wallpaper.yml"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt 6 development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-declarative-dev
+      - name: Configure package
+        run: cmake -S kde/plasma-wallpaper -B build/kde-wallpaper -DCMAKE_BUILD_TYPE=Release
+      - name: Build QML bridge smoke test
+        run: cmake --build build/kde-wallpaper --target framefork-kde-qml-smoke
+      - name: Verify QML extension loading
+        run: ctest --test-dir build/kde-wallpaper --output-on-failure -R kde-qml-bridge-load
+      - name: Build KPackage archive
+        run: cmake --build build/kde-wallpaper --target package
+      - name: Validate archive and metadata
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("build/kde-wallpaper/framefork-kde-wallpaper.zip")
+          assert archive.is_file(), f"missing archive: {archive}"
+
+          with zipfile.ZipFile(archive) as package:
+              names = set(package.namelist())
+              required = {
+                  "metadata.json",
+                  "contents/ui/main.qml",
+                  "contents/ui/bridge/qmldir",
+                  "contents/ui/bridge/libframeforkkdebridge.so",
+              }
+              missing = required - names
+              assert not missing, f"missing KPackage entries: {sorted(missing)}"
+              assert not any(name.startswith("package/") for name in names), (
+                  "KPackage archive must not contain a package/ prefix"
+              )
+              metadata = json.loads(package.read("metadata.json"))
+              assert metadata["KPackageStructure"] == "Plasma/Wallpaper"
+              assert metadata["KPlugin"]["Id"] == "org.framefork.kde"
+              qmldir = package.read("contents/ui/bridge/qmldir").decode()
+              assert "plugin frameforkkdebridge" in qmldir
+              qml = package.read("contents/ui/main.qml").decode()
+              assert 'import "bridge" as FrameforkBridge' in qml
+              assert "daemon.registerDisplay(" in qml
+              assert "FrameforkBridge.FrameImageItem" in qml
+              smoke = package.read("contents/ui/bridge/qmldir").decode()
+              assert "plugin frameforkkdebridge" in smoke
+          PY
+      - name: Validate install tree
+        run: |
+          cmake --install build/kde-wallpaper --prefix "$RUNNER_TEMP/framefork-install"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/metadata.json"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/main.qml"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/bridge/qmldir"
+          test -f "$RUNNER_TEMP/framefork-install/share/plasma/wallpapers/org.framefork.kde/contents/ui/bridge/libframeforkkdebridge.so"
+          test -f "$RUNNER_TEMP/framefork-install/share/systemd/user/framefork-kde-daemon.service"
+          python3 - "$RUNNER_TEMP/framefork-install" <<'PY'
+          import sys
+          from pathlib import Path
+
+          install_root = Path(sys.argv[1])
+          services = list(install_root.rglob("systemd/user/framefork-kde-daemon.service"))
+          assert len(services) == 1, f"expected one installed user service, found {services}"
+          service = services[0].read_text()
+          assert "ExecStart=%h/.local/bin/framefork-kde-daemon" in service
+          assert "Restart=on-failure" in service
+          assert "After=default.target" not in service
+          PY
+      - name: Validate daemon-only install component
+        run: |
+          cmake --install build/kde-wallpaper --prefix "$RUNNER_TEMP/framefork-daemon-only" --component framefork-daemon
+          test -f "$RUNNER_TEMP/framefork-daemon-only/share/systemd/user/framefork-kde-daemon.service"
+          test ! -e "$RUNNER_TEMP/framefork-daemon-only/share/plasma/wallpapers/org.framefork.kde"
+
+  linux-render-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install ALSA build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libvulkan1 mesa-vulkan-drivers
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Check Linux renderer and video crates
+        run: cargo check -p frame-render -p frame-video --locked
+      - name: Build KDE daemon with its scene renderer
+        run: cargo check -p frame-kde-ipc --features renderer --bin framefork-kde-daemon --locked
+      - name: Test daemon RGBA frame-file transport
+        run: cargo test -p frame-kde-ipc --features renderer --lib frame_file::tests --locked
+      - name: Run daemon renderer Clippy
+        run: cargo clippy -p frame-kde-ipc --features renderer --bin framefork-kde-daemon --locked -- -D warnings
+      - name: Test platform graphics backend default
+        run: cargo test -p frame-render --lib context::tests::default_graphics_backend_matches_the_platform --locked
+      - name: Render a synthetic scene with Vulkan software adapter
+        run: cargo test -p frame-render --lib scene_renderer::tests::headless_scene_renderer_composites_layered_pkg_scene_accurately --locked
+
+  ipc-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Check formatting
+        run: cargo fmt -p frame-kde-ipc -- --check
+      - name: Test IPC crate
+        run: cargo test -p frame-kde-ipc --locked
+      - name: Run Clippy
+        run: cargo clippy -p frame-kde-ipc --all-targets --locked -- -D warnings
