@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QImage>
+#include <QMutex>
 #include <QQuickPaintedItem>
 #include <QString>
 #include <QTimer>
@@ -33,6 +34,7 @@ private:
 
     QString m_framePath;
     QImage m_image;
+    QMutex m_imageMutex;
     QTimer m_pollTimer;
     quint64 m_lastSequence = 0;
     bool m_frameAvailable = false;
