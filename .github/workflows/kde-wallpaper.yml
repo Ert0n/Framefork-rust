@@ -17,6 +17,9 @@ on:
     paths:
       - "kde/plasma-wallpaper/**"
       - "crates/kde-ipc/**"
+      - "crates/video/**"
+      - "crates/audio/**"
+      - "crates/render/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/kde-wallpaper.yml"
@@ -105,6 +108,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libasound2-dev
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
       - name: Check Linux renderer and video crates
         run: cargo check -p frame-render -p frame-video --locked
 
