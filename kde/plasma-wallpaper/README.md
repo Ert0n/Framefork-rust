@@ -20,21 +20,31 @@ wallpaper selection, pause state, master volume and status requests. A systemd
 user unit is provided as a separate install component; it can keep the daemon
 running for the duration of the KDE login session.
 
-The daemon stores desired state only. It does **not** render wallpapers, open
-PipeWire, or transport GPU frames. The QML surface remains a diagnostic
-placeholder until the shared Rust renderer and frame transport are connected.
+The Rust `frame-render` scene renderer now compiles for Linux and selects
+Vulkan by default. It is **not yet called by the KDE daemon or QML plugin**:
+the wallpaper still displays a diagnostic placeholder, and GPU frames are not
+transported to Plasma.
+
+Linux-specific media support is incomplete and is reported explicitly rather
+than silently emulated. PipeWire loopback capture and MPRIS metadata are not
+connected (audio capture reports silence and media metadata is empty), and
+embedded MP4-in-TEX decoding is unavailable on non-Windows builds. The existing
+Windows Media Foundation decoder remains Windows-only. Scene sound playback
+uses the portable `rodio` path, but it does not replace PipeWire capture.
 
 ## Requirements
 
 - KDE Plasma 6
 - Qt 6.4 or newer development/runtime packages
 - CMake 3.16 or newer
-- Rust toolchain for the control daemon
+- Rust toolchain for the control daemon and shared renderer
+- Vulkan-capable graphics driver for off-screen rendering
+- ALSA development headers when building the renderer/audio workspace crate
 - `kpackagetool6`
 
 On Debian/Ubuntu, the Qt build dependencies are:
 
-    sudo apt install qt6-base-dev qt6-declarative-dev
+    sudo apt install qt6-base-dev qt6-declarative-dev pkg-config libasound2-dev
 
 The Qt plugin is separate from the Rust workspace and does not add Qt
 dependencies to the Rust crates.
