@@ -34,6 +34,7 @@ pub enum Command {
     Hello {
         client_name: String,
     },
+    /// Registers or refreshes the 60-second lease for one Plasma output.
     RegisterDisplay {
         display: DisplayInfo,
     },
