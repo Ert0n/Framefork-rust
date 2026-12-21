@@ -76,17 +76,38 @@ impl UnixIpcClient {
 }
 
 /// A local Unix socket server that owns the in-memory daemon control state.
+type RequestObserver = Arc<dyn Fn(&IpcRequest, &IpcResponse) + Send + Sync>;
+
 pub struct UnixIpcServer {
     listener: UnixListener,
     socket_path: PathBuf,
     state: Arc<Mutex<DaemonState>>,
+    observer: Option<RequestObserver>,
 }
 
 impl UnixIpcServer {
     /// Binds a private socket. A live socket is never removed; only a stale socket inode
     /// that refuses connections is cleaned up automatically.
     pub fn bind(socket_path: impl AsRef<Path>) -> io::Result<Self> {
-        let requested_path = socket_path.as_ref();
+        Self::bind_inner(socket_path.as_ref(), None)
+    }
+
+    /// Binds the socket and invokes an observer after each validated request has
+    /// updated daemon state. The callback runs outside the state mutex.
+    pub fn bind_with_observer<F>(
+        socket_path: impl AsRef<Path>,
+        observer: F,
+    ) -> io::Result<Self>
+    where
+        F: Fn(&IpcRequest, &IpcResponse) + Send + Sync + 'static,
+    {
+        Self::bind_inner(socket_path.as_ref(), Some(Arc::new(observer)))
+    }
+
+    fn bind_inner(
+        requested_path: &Path,
+        observer: Option<RequestObserver>,
+    ) -> io::Result<Self> {
         let parent = requested_path
             .parent()
             .filter(|value| !value.as_os_str().is_empty())
@@ -112,13 +133,14 @@ impl UnixIpcServer {
             listener,
             socket_path,
             state: Arc::new(Mutex::new(DaemonState::default())),
+            observer,
         })
     }
 
     /// Serves one client connection. Exposed for controlled embedding and deterministic tests.
     pub fn serve_one(&self) -> io::Result<()> {
         let (stream, _) = self.listener.accept()?;
-        serve_stream(stream, Arc::clone(&self.state))
+        serve_stream(stream, Arc::clone(&self.state), self.observer.clone())
     }
 
     /// Accepts clients until the process is stopped. Each connection is handled on its own
@@ -131,10 +153,11 @@ impl UnixIpcServer {
                 Err(error) => return Err(error),
             };
             let state = Arc::clone(&self.state);
+            let observer = self.observer.clone();
             thread::Builder::new()
                 .name("framefork-kde-ipc".to_string())
                 .spawn(move || {
-                    if let Err(error) = serve_stream(stream, state) {
+                    if let Err(error) = serve_stream(stream, state, observer) {
                         eprintln!("framefork-kde-daemon: IPC client error: {error}");
                     }
                 })?;
@@ -155,7 +178,11 @@ impl Drop for UnixIpcServer {
     }
 }
 
-fn serve_stream(mut stream: UnixStream, state: Arc<Mutex<DaemonState>>) -> io::Result<()> {
+fn serve_stream(
+    mut stream: UnixStream,
+    state: Arc<Mutex<DaemonState>>,
+    observer: Option<RequestObserver>,
+) -> io::Result<()> {
     stream.set_read_timeout(Some(IO_TIMEOUT))?;
     stream.set_write_timeout(Some(IO_TIMEOUT))?;
 
@@ -165,10 +192,14 @@ fn serve_stream(mut stream: UnixStream, state: Arc<Mutex<DaemonState>>) -> io::R
         Some(frame) => match serde_json::from_slice::<IpcRequest>(&frame) {
             Ok(request) => {
                 let request_id = request.request_id;
-                match state.lock() {
-                    Ok(mut guard) => guard.handle(request),
+                let response = match state.lock() {
+                    Ok(mut guard) => guard.handle(request.clone()),
                     Err(_) => IpcResponse::failure(request_id, "daemon state lock is poisoned"),
+                };
+                if let Some(observer) = &observer {
+                    observer(&request, &response);
                 }
+                response
             }
             Err(error) => IpcResponse::failure(0, format!("invalid request JSON: {error}")),
         },
