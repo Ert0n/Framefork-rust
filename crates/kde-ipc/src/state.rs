@@ -64,7 +64,8 @@ impl DaemonState {
                     return IpcResponse::failure(request_id, error);
                 }
                 let display_id = display.id.clone();
-                self.display_last_seen.insert(display_id.clone(), Instant::now());
+                self.display_last_seen
+                    .insert(display_id.clone(), Instant::now());
                 match self.displays.get_mut(&display_id) {
                     Some(existing) => {
                         // Hotplug/scale/geometry changes update metadata without resetting
