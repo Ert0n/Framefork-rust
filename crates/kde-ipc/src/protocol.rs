@@ -38,6 +38,13 @@ pub enum Command {
     RegisterDisplay {
         display: DisplayInfo,
     },
+    SetScene {
+        display: DisplayInfo,
+        scene_path: String,
+    },
+    StopScene {
+        display_id: String,
+    },
     UnregisterDisplay {
         display_id: String,
     },
@@ -124,6 +131,13 @@ pub enum ResponsePayload {
     DisplayUnregistered {
         display_id: String,
     },
+    SceneLoadRequested {
+        display_id: String,
+        scene_path: String,
+    },
+    SceneStopped {
+        display_id: String,
+    },
     WallpaperUpdated {
         display_id: String,
         wallpaper_id: Option<String>,
@@ -195,6 +209,32 @@ pub(crate) fn validate_display_id(value: &str) -> Result<(), String> {
 
 pub(crate) fn validate_wallpaper_id(value: &str) -> Result<(), String> {
     validate_text(value, "wallpaper id", 1024)
+}
+
+pub(crate) fn validate_scene_path(value: &str) -> Result<String, String> {
+    use std::fs;
+    use std::path::Path;
+
+    validate_text(value, "scene path", 4096)?;
+    let path = Path::new(value);
+    if !path.is_absolute() {
+        return Err("scene path must be absolute".to_string());
+    }
+
+    let canonical = fs::canonicalize(path)
+        .map_err(|error| format!("cannot resolve scene path '{}': {error}", path.display()))?;
+    let metadata = fs::metadata(&canonical)
+        .map_err(|error| format!("cannot inspect scene path '{}': {error}", canonical.display()))?;
+    let is_pkg = canonical
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pkg"));
+
+    if !metadata.is_dir() && !(metadata.is_file() && is_pkg) {
+        return Err("scene path must be a directory or a .pkg file".to_string());
+    }
+
+    Ok(canonical.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
