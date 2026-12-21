@@ -1,6 +1,5 @@
 [Unit]
 Description=Framefork KDE control-plane daemon
-After=default.target
 
 [Service]
 Type=simple
