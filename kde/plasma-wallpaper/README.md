@@ -110,9 +110,11 @@ or log out and back in.
 
 ## Validation
 
-CI compiles the Qt extension, builds the KPackage ZIP, checks the QML module
-files, and validates the install tree. The Rust IPC job runs formatting,
-unit tests and Clippy.
+CI compiles and loads the Qt extension, builds the KPackage ZIP, checks the
+QML module files, and validates the package and systemd install components.
+The Linux renderer job checks the Rust renderer/video crates, verifies the
+Vulkan default, and renders a synthetic scene through the software Vulkan
+adapter. The IPC job runs formatting, unit tests and Clippy.
 
 A real Plasma session is still required to validate QML plugin discovery,
 wallpaper loading and multi-monitor hotplug behaviour. Useful logs:
