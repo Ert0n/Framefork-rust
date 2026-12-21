@@ -5,6 +5,9 @@ on:
     paths:
       - "kde/plasma-wallpaper/**"
       - "crates/kde-ipc/**"
+      - "crates/video/**"
+      - "crates/audio/**"
+      - "crates/render/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/kde-wallpaper.yml"
@@ -91,6 +94,19 @@ jobs:
           cmake --install build/kde-wallpaper --prefix "$RUNNER_TEMP/framefork-daemon-only" --component framefork-daemon
           test -f "$RUNNER_TEMP/framefork-daemon-only/share/systemd/user/framefork-kde-daemon.service"
           test ! -e "$RUNNER_TEMP/framefork-daemon-only/share/plasma/wallpapers/org.framefork.kde"
+
+  linux-render-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install ALSA build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev
+      - name: Check Linux renderer and video crates
+        run: cargo check -p frame-render -p frame-video --locked
 
   ipc-tests:
     runs-on: ubuntu-latest
