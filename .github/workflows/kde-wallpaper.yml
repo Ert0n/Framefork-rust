@@ -113,6 +113,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Check Linux renderer and video crates
         run: cargo check -p frame-render -p frame-video --locked
+      - name: Test platform graphics backend default
+        run: cargo test -p frame-render --lib context::tests::default_graphics_backend_matches_the_platform --locked
 
   ipc-tests:
     runs-on: ubuntu-latest
