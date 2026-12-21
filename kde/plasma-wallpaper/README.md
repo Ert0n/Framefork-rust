@@ -1,49 +1,57 @@
 # Framefork KDE Plasma 6 Wallpaper
 
 KDE Plasma 6 wallpaper package for Framefork-rust. Plasma owns the desktop
-surface; a small Qt 6 QML extension connects each wallpaper instance to the
-Rust control-plane daemon through a local Unix-domain socket.
+surface; a compiled Qt 6 QML extension connects each wallpaper instance to the
+Rust control-plane daemon through a private Unix-domain socket.
 
 ## Current integration
 
-- Plasma 6 `Plasma/Wallpaper` package and QML `WallpaperItem`.
-- Compiled Qt 6 QML extension plugin (`contents/ui/bridge`) exposing the
-  `DaemonClient` type.
-- Versioned JSON control requests over the private local daemon socket.
-- Automatic hello/reconnect attempts, per-output registration and 15-second
-  lease heartbeats; the daemon expires output registrations after 60 seconds.
-- Physical output dimensions are calculated from Qt's device-independent
-  screen size multiplied by its device-pixel ratio.
-- CMake packaging and install rules.
+- Plasma 6 `Plasma/Wallpaper` package and per-output QML `WallpaperItem`.
+- Compiled Qt 6 QML extension exposing `DaemonClient` and `FrameImageItem`.
+- Versioned JSON control requests for output registration, scene selection,
+  pause state and status.
+- Per-output registration heartbeat every 15 seconds; both daemon state and
+  renderer worker expire outputs after 60 seconds without a heartbeat.
+- One daemon-owned Vulkan context and one existing `frame-render`
+  `SceneRenderer` per active output. The renderer runs off-screen at 30 FPS
+  by default (configurable from 1 to 60 FPS).
+- QML reads the latest RGBA8 frame from
+  `$XDG_RUNTIME_DIR/framefork/frames/`; files are named using a SHA-256 digest
+  of the display ID and are protected by POSIX shared/exclusive `flock`
+  locks. The file and directory permissions are 0600 and 0700 respectively.
+- The Qt `FrameImageItem` polls at approximately 30 Hz, validates the frame
+  header and dimensions, and copies a complete frame before releasing its
+  shared lock.
 
-The bridge currently supports hello, display registration/unregistration,
-wallpaper selection, pause state, master volume and status requests. A systemd
-user unit is provided as a separate install component; it can keep the daemon
-running for the duration of the KDE login session.
+The render path uses the existing Rust scene renderer; it does not add a
+separate rendering engine. The GPU readback and file-backed runtime frame
+exchange are a first working bridge, not the final zero-copy design. The
+renderer is currently copied from GPU to CPU RGBA and then read by Qt. It does
+not yet use DMA-BUF or a directly shared GPU texture.
 
-The Rust `frame-render` scene renderer now compiles for Linux and selects
-Vulkan by default. It is **not yet called by the KDE daemon or QML plugin**:
-the wallpaper still displays a diagnostic placeholder, and GPU frames are not
-transported to Plasma.
+A default scene can be selected when starting the daemon with `--scene`.
+Alternatively, the QML `scenePath` property sends a per-output scene selection.
+The path must be absolute and identify a scene directory or a `.pkg` file.
 
-Linux-specific media support is incomplete and is reported explicitly rather
-than silently emulated. PipeWire loopback capture and MPRIS metadata are not
-connected (audio capture reports silence and media metadata is empty), and
-embedded MP4-in-TEX decoding is unavailable on non-Windows builds. The existing
-Windows Media Foundation decoder remains Windows-only. Scene sound playback
+## Known Linux media limitations
+
+PipeWire loopback capture and MPRIS metadata are not connected (audio capture
+reports silence and media metadata is empty). Embedded MP4-in-TEX decoding is
+unavailable on non-Windows builds. The existing Windows Media Foundation
+decoder and WASAPI/SMTC adapters remain Windows-only. Scene sound playback
 uses the portable `rodio` path, but it does not replace PipeWire capture.
 
 ## Requirements
 
 - KDE Plasma 6
-- Qt 6.4 or newer development/runtime packages
+- Qt 6.4 or newer development/runtime packages, including Qt Quick
 - CMake 3.16 or newer
 - Rust toolchain for the control daemon and shared renderer
 - Vulkan-capable graphics driver for off-screen rendering
 - ALSA development headers when building the renderer/audio workspace crate
 - `kpackagetool6`
 
-On Debian/Ubuntu, the Qt build dependencies are:
+On Debian/Ubuntu, the build dependencies are:
 
     sudo apt install qt6-base-dev qt6-declarative-dev pkg-config libasound2-dev
 
@@ -67,9 +75,9 @@ The ZIP has KPackage's expected root layout: `metadata.json` and
 
 ## Install and start the user service
 
-Install the daemon executable into `~/.local/bin`:
+Install the daemon executable with the renderer feature enabled:
 
-    cargo install --path crates/kde-ipc --bin framefork-kde-daemon --root "$HOME/.local"
+    cargo install --path crates/kde-ipc --features renderer --bin framefork-kde-daemon --root "$HOME/.local"
 
 Install only the systemd user unit from CMake:
 
@@ -80,10 +88,28 @@ Reload systemd and enable the daemon for this user:
     systemctl --user daemon-reload
     systemctl --user enable --now framefork-kde-daemon.service
 
-The service restarts the daemon after an unexpected failure. Its socket is
-created at:
+The daemon creates its control socket at:
 
     $XDG_RUNTIME_DIR/framefork/daemon.sock
+
+To start the same default scene on every registered output, add a systemd user
+override. Use an absolute scene directory or `.pkg` path:
+
+    systemctl --user edit framefork-kde-daemon.service
+
+Add the following override, changing the example path:
+
+    [Service]
+    ExecStart=
+    ExecStart=%h/.local/bin/framefork-kde-daemon --scene /absolute/path/to/your/scene
+
+Then reload and restart the service:
+
+    systemctl --user daemon-reload
+    systemctl --user restart framefork-kde-daemon.service
+
+The default render rate is 30 FPS. It can be changed to 1–60 FPS by adding
+`--fps 30` (or another value) to `ExecStart`.
 
 Install the wallpaper package into Plasma:
 
@@ -91,8 +117,9 @@ Install the wallpaper package into Plasma:
       build/kde-wallpaper/framefork-kde-wallpaper.zip
 
 Then open Desktop and Wallpaper → Wallpaper Type → Framefork in Plasma's
-desktop configuration. The wallpaper instance should report its display to the
-daemon; the QML surface indicates whether the control socket is reachable.
+desktop configuration. When a scene has been selected, the diagnostic surface
+is replaced by live RGBA frames from the daemon. A scene can also be selected
+per output by setting the QML `scenePath` property to an absolute path.
 
 Useful service commands:
 
@@ -111,20 +138,23 @@ or log out and back in.
 
 ## Validation
 
-CI compiles and loads the Qt extension, builds the KPackage ZIP, checks the
-QML module files, and validates the package and systemd install components.
-The Linux renderer job checks the Rust renderer/video crates, verifies the
-Vulkan default, and renders a synthetic scene through the software Vulkan
-adapter. The IPC job runs formatting, unit tests and Clippy.
+CI compiles the Qt bridge and QML frame item, then loads and instantiates both
+through a `QQmlEngine`. It builds the KPackage ZIP and validates the package
+and systemd install components. The Rust jobs compile the daemon with its
+renderer feature, test the frame-file format and permissions, run IPC tests
+and Clippy, and run the existing synthetic scene renderer on the Mesa software
+Vulkan adapter (lavapipe). Windows workspace formatting, Clippy and unit tests
+are also checked.
 
-A real Plasma session is still required to validate QML plugin discovery,
-wallpaper loading and multi-monitor hotplug behaviour. Useful logs:
-
-    journalctl --user -f | grep -i '\[Framefork\]'
+A real Plasma 6 session is still required to validate KPackage discovery,
+Wayland/X11 wallpaper composition, frame presentation, multi-monitor hotplug,
+and systemd lifecycle. The CI does not claim those desktop-runtime checks.
 
 ## Remaining integration work
 
-1. Add daemon-side renderer orchestration: resolve scene assets, retain a renderer per output and drive frame timing.
-2. Add shared-memory frame transport from the existing off-screen RGBA renderer to the Qt/Plasma surface, then evaluate DMA-BUF.
-3. Connect PipeWire capture and MPRIS media metadata; add a Linux embedded-video decoder.
-4. Validate package discovery and multi-monitor hotplug in a real Plasma 6 session.
+1. Validate end-to-end frame presentation, output hotplug and daemon restart in
+   a real Plasma 6 Wayland and X11 session.
+2. Replace the file-backed runtime frame exchange with a lower-copy shared
+   memory design and evaluate DMA-BUF for direct GPU sharing.
+3. Connect PipeWire capture and MPRIS metadata; add a Linux embedded-video
+   decoder.
