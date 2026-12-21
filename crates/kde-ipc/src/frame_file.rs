@@ -202,10 +202,7 @@ mod tests {
 
     fn runtime_dir() -> PathBuf {
         let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!(
-            "framefork-frame-file-{}-{id}",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("framefork-frame-file-{}-{id}", std::process::id()))
     }
 
     #[test]
@@ -214,8 +211,7 @@ mod tests {
         let display_id = "DP-1";
         let mut writer = FrameFileWriter::create(&runtime, display_id).expect("create frame file");
         let pixels = [
-            255, 0, 0, 255, 0, 255, 0, 255,
-            0, 0, 255, 255, 255, 255, 255, 255,
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
         ];
 
         let sequence = writer.publish(2, 2, &pixels).expect("publish frame");
@@ -232,7 +228,10 @@ mod tests {
             .read_to_end(&mut contents)
             .expect("read complete frame");
         assert_eq!(&contents[0..8], MAGIC);
-        assert_eq!(u32::from_le_bytes(contents[8..12].try_into().unwrap()), FORMAT_VERSION);
+        assert_eq!(
+            u32::from_le_bytes(contents[8..12].try_into().unwrap()),
+            FORMAT_VERSION
+        );
         assert_eq!(u32::from_le_bytes(contents[12..16].try_into().unwrap()), 2);
         assert_eq!(u32::from_le_bytes(contents[16..20].try_into().unwrap()), 2);
         assert_eq!(u32::from_le_bytes(contents[20..24].try_into().unwrap()), 8);
@@ -275,6 +274,12 @@ mod tests {
         assert_eq!(first, second);
         assert_eq!(first.parent(), traversal.parent());
         assert_ne!(first.file_name(), traversal.file_name());
-        assert!(first.file_name().unwrap().to_string_lossy().ends_with(".ffrgba"));
+        assert!(
+            first
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .ends_with(".ffrgba")
+        );
     }
 }
