@@ -133,7 +133,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         server.socket_path().display(),
         frame_kde_ipc::PROTOCOL_VERSION
     );
-    println!("framefork-kde-daemon: renderer worker started ({fps} FPS target; GPU initializes on first scene)");
+    println!(
+        "framefork-kde-daemon: renderer worker started ({fps} FPS target; GPU initializes on first scene)"
+    );
     if let Some(scene) = &default_scene {
         println!("framefork-kde-daemon: default scene {}", scene.display());
     } else {
