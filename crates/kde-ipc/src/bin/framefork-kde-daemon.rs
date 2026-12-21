@@ -12,7 +12,7 @@ use std::sync::mpsc::SyncSender;
 use std::process::ExitCode;
 
 #[cfg(unix)]
-use frame_kde_ipc::{Command, IpcRequest, IpcResponse};
+use frame_kde_ipc::{Command, IpcRequest, IpcResponse, ResponsePayload};
 #[cfg(unix)]
 use renderer::{RenderCommand, RenderService, DEFAULT_FPS, validate_default_scene_path};
 
@@ -108,6 +108,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             dispatch_request(
                 request,
+                response,
                 &render_sender,
                 callback_default_scene.as_deref(),
             );
@@ -135,6 +136,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(unix)]
 fn dispatch_request(
     request: &IpcRequest,
+    response: &IpcResponse,
     sender: &SyncSender<RenderCommand>,
     default_scene: Option<&Path>,
 ) {
@@ -148,10 +150,13 @@ fn dispatch_request(
                 },
             );
         }
-        Command::SetScene {
-            display,
-            scene_path,
-        } => {
+        Command::SetScene { display, .. } => {
+            let Some(ResponsePayload::SceneLoadRequested { scene_path, .. }) =
+                response.data.as_ref()
+            else {
+                eprintln!("framefork-kde-daemon: validated SetScene response is missing its canonical path");
+                return;
+            };
             queue_render(
                 sender,
                 RenderCommand::LoadScene {
