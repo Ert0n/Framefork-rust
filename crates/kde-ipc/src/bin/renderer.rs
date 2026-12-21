@@ -5,8 +5,8 @@ use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use frame_kde_ipc::frame_file::FrameFileWriter;
 use frame_kde_ipc::DisplayInfo;
+use frame_kde_ipc::frame_file::FrameFileWriter;
 use frame_render::{GpuContext, GpuContextConfig, SceneAssetSource, SceneRenderer};
 
 const MAX_RENDER_PIXELS: u64 = 33_554_432;
@@ -180,10 +180,7 @@ impl RendererWorker {
                     eprintln!("[Framefork] stopped renderer for output {display_id}");
                 }
             }
-            RenderCommand::SetPaused {
-                display_id,
-                paused,
-            } => {
+            RenderCommand::SetPaused { display_id, paused } => {
                 if let Some(output) = self.outputs.get_mut(&display_id) {
                     output.paused = paused;
                     output.next_frame_at = Instant::now();
@@ -209,9 +206,7 @@ impl RendererWorker {
                 .insert(display_id.clone(), OutputRenderer::new(display));
         }
 
-        if is_new
-            && let Some(scene_path) = default_scene
-        {
+        if is_new && let Some(scene_path) = default_scene {
             self.load_scene(&display_id, scene_path);
         } else if changed_size
             && let Some(scene_path) = self
@@ -230,9 +225,8 @@ impl RendererWorker {
 
         let config = GpuContextConfig::default();
         let instance = GpuContext::create_instance(config);
-        let gpu = GpuContext::new(instance, None, config).map_err(|error| {
-            format!("cannot initialize off-screen GPU context: {error}")
-        })?;
+        let gpu = GpuContext::new(instance, None, config)
+            .map_err(|error| format!("cannot initialize off-screen GPU context: {error}"))?;
         eprintln!(
             "[Framefork] renderer initialized: {} ({:?}, {:?})",
             gpu.summary().name,
@@ -397,8 +391,12 @@ fn validate_frame_dimensions(width: u32, height: u32) -> Result<(), String> {
 pub(crate) fn validate_default_scene_path(path: &Path) -> Result<PathBuf, String> {
     let canonical = fs::canonicalize(path)
         .map_err(|error| format!("cannot resolve default scene '{}': {error}", path.display()))?;
-    let metadata = fs::metadata(&canonical)
-        .map_err(|error| format!("cannot inspect default scene '{}': {error}", canonical.display()))?;
+    let metadata = fs::metadata(&canonical).map_err(|error| {
+        format!(
+            "cannot inspect default scene '{}': {error}",
+            canonical.display()
+        )
+    })?;
     let is_pkg = canonical
         .extension()
         .and_then(|extension| extension.to_str())
