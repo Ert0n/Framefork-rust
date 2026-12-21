@@ -10,7 +10,8 @@ Rust control-plane daemon through a local Unix-domain socket.
 - Compiled Qt 6 QML extension plugin (`contents/ui/bridge`) exposing the
   `DaemonClient` type.
 - Versioned JSON control requests over the private local daemon socket.
-- Automatic hello/reconnect attempts and per-output register/update requests.
+- Automatic hello/reconnect attempts, per-output registration and 15-second
+  lease heartbeats; the daemon expires output registrations after 60 seconds.
 - Physical output dimensions are calculated from Qt's device-independent
   screen size multiplied by its device-pixel ratio.
 - CMake packaging and install rules.
