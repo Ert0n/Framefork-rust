@@ -1,5 +1,6 @@
 #include "daemonclient.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QGuiApplication>
 #include <QJsonDocument>
@@ -135,6 +136,62 @@ void DaemonClient::getStatus()
 {
     enqueue(QStringLiteral("get_status"),
             QJsonObject{{QStringLiteral("type"), QStringLiteral("get_status")}});
+}
+
+void DaemonClient::loadScene(const QString &displayId,
+                             const QString &name,
+                             int x,
+                             int y,
+                             int width,
+                             int height,
+                             double scaleFactor,
+                             const QString &scenePath)
+{
+    const QString cleanedPath = scenePath.trimmed();
+    if (cleanedPath.isEmpty()) {
+        const QString error = QStringLiteral("Scene path must not be empty");
+        setLastError(error);
+        emit requestCompleted(QStringLiteral("set_scene"), false, {}, error);
+        return;
+    }
+
+    const QScreen *primaryScreen = QGuiApplication::primaryScreen();
+    const bool isPrimary = primaryScreen != nullptr && primaryScreen->name() == name;
+    const QJsonObject display{
+        {QStringLiteral("id"), displayId},
+        {QStringLiteral("name"), name},
+        {QStringLiteral("x"), x},
+        {QStringLiteral("y"), y},
+        {QStringLiteral("width"), width},
+        {QStringLiteral("height"), height},
+        {QStringLiteral("scale_factor"), scaleFactor},
+        {QStringLiteral("is_primary"), isPrimary},
+    };
+
+    enqueue(QStringLiteral("set_scene"),
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("set_scene")},
+                        {QStringLiteral("display"), display},
+                        {QStringLiteral("scene_path"), cleanedPath}});
+}
+
+void DaemonClient::stopScene(const QString &displayId)
+{
+    enqueue(QStringLiteral("stop_scene"),
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("stop_scene")},
+                        {QStringLiteral("display_id"), displayId}});
+}
+
+QString DaemonClient::framePathForDisplay(const QString &displayId) const
+{
+    const QString runtimeDirectory = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtimeDirectory.isEmpty() || displayId.isEmpty()) {
+        return {};
+    }
+    const QByteArray digest = QCryptographicHash::hash(
+                                  displayId.toUtf8(), QCryptographicHash::Sha256)
+                                  .toHex();
+    return QDir(runtimeDirectory).filePath(
+        QStringLiteral("framefork/frames/%1.ffrgba").arg(QString::fromLatin1(digest)));
 }
 
 void DaemonClient::enqueue(const QString &commandName, const QJsonObject &command)
