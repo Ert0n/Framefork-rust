@@ -12,6 +12,7 @@ use frame_render::{GpuContext, GpuContextConfig, SceneAssetSource, SceneRenderer
 const MAX_RENDER_PIXELS: u64 = 33_554_432;
 pub(crate) const DEFAULT_FPS: u32 = 30;
 
+#[derive(Debug)]
 pub(crate) enum RenderCommand {
     RegisterDisplay(DisplayInfo),
     LoadScene {
