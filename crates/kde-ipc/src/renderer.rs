@@ -172,8 +172,17 @@ impl RendererWorker {
                 display,
                 scene_path,
             } => {
-                self.register_display(display.clone(), None);
-                self.load_scene(&display.id, scene_path);
+                let display_id = display.id.clone();
+                if let Some(output) = self.outputs.get_mut(&display_id) {
+                    output.display = display;
+                    output.last_seen = Instant::now();
+                } else {
+                    self.outputs.insert(
+                        display_id.clone(),
+                        OutputRenderer::new(display),
+                    );
+                }
+                self.load_scene(&display_id, scene_path);
             }
             RenderCommand::StopScene(display_id) => self.stop_scene(&display_id),
             RenderCommand::UnregisterDisplay(display_id) => {
