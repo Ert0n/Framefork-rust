@@ -282,7 +282,6 @@ mod tests {
         assert!(current.paused);
     }
 
-
     #[test]
     fn expires_display_when_its_registration_lease_is_stale() {
         let mut state = DaemonState::default();
