@@ -1,8 +1,8 @@
 /*
  * Framefork KDE Plasma 6 wallpaper integration.
  *
- * Plasma owns this surface. The Qt bridge reports per-output lifecycle and
- * state to the local Rust control daemon; it does not transport image frames.
+ * Plasma owns this surface. The Qt bridge registers each output with the Rust
+ * daemon and paints RGBA frames published by its off-screen Vulkan renderer.
  */
 
 import QtQuick
@@ -11,6 +11,10 @@ import "bridge" as FrameforkBridge
 
 WallpaperItem {
     id: root
+
+    // Set this to an absolute Wallpaper Engine scene directory or .pkg file.
+    // The daemon may instead be started with --scene to select a default scene.
+    property string scenePath: ""
 
     readonly property string outputName: Screen.name || "Unknown output"
     readonly property string outputId: Screen.name || "unknown-output"
@@ -29,6 +33,9 @@ WallpaperItem {
         onDaemonAvailableChanged: {
             if (daemon.daemonAvailable) {
                 displayUpdateTimer.restart();
+                if (root.scenePath.length > 0) {
+                    sceneLoadTimer.restart();
+                }
             }
         }
 
@@ -54,6 +61,28 @@ WallpaperItem {
             root.outputHeight,
             root.outputScale
         );
+    }
+
+    function loadSelectedScene() {
+        if (!daemon.daemonAvailable || root.scenePath.trim().length === 0) {
+            return;
+        }
+        daemon.loadScene(
+            root.outputId,
+            root.outputName,
+            root.outputX,
+            root.outputY,
+            root.outputWidth,
+            root.outputHeight,
+            root.outputScale,
+            root.scenePath
+        );
+    }
+
+    function stopSelectedScene() {
+        if (daemon.daemonAvailable) {
+            daemon.stopScene(root.outputId);
+        }
     }
 
     Timer {
@@ -89,6 +118,13 @@ WallpaperItem {
         interval: 150
         repeat: false
         onTriggered: root.registerOutput()
+    }
+
+    Timer {
+        id: sceneLoadTimer
+        interval: 350
+        repeat: false
+        onTriggered: root.loadSelectedScene()
     }
 
     Rectangle {
@@ -150,10 +186,14 @@ WallpaperItem {
             }
 
             Text {
-                text: daemon.daemonAvailable
-                      ? "Control daemon connected · renderer not connected"
-                      : "Control daemon offline · renderer not connected"
-                color: daemon.daemonAvailable ? "#83d6bd" : "#e4bd83"
+                text: !daemon.daemonAvailable
+                      ? "Control daemon offline"
+                      : renderedFrame.frameAvailable
+                        ? "Live scene rendering · Vulkan"
+                        : root.scenePath.length > 0
+                          ? "Loading selected scene…"
+                          : "Daemon connected · awaiting scene selection"
+                color: renderedFrame.frameAvailable ? "#83d6bd" : "#e4bd83"
                 font.pixelSize: 11
             }
         }
@@ -167,6 +207,22 @@ WallpaperItem {
             opacity: 0.8
             font.pixelSize: 11
             font.letterSpacing: 2
+        }
+    }
+
+    FrameforkBridge.FrameImageItem {
+        id: renderedFrame
+        anchors.fill: parent
+        z: 1
+        framePath: daemon.framePathForDisplay(root.outputId)
+        visible: frameAvailable
+    }
+
+    onScenePathChanged: {
+        if (root.scenePath.trim().length === 0) {
+            root.stopSelectedScene();
+        } else if (daemon.daemonAvailable) {
+            sceneLoadTimer.restart();
         }
     }
 
