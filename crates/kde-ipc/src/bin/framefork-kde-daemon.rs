@@ -1,4 +1,5 @@
 #[cfg(unix)]
+#[path = "../renderer.rs"]
 mod renderer;
 
 #[cfg(unix)]
@@ -55,8 +56,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let value = args.next().ok_or_else(|| {
                 io::Error::new(io::ErrorKind::InvalidInput, "--scene requires a path")
             })?;
+            let scene_path = PathBuf::from(value);
             default_scene = Some(
-                validate_default_scene_path(Path::new(&value.to_string_lossy()))
+                validate_default_scene_path(&scene_path)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?,
             );
             continue;
