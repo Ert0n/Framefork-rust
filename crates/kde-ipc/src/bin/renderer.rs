@@ -14,6 +14,7 @@ pub(crate) const DEFAULT_FPS: u32 = 30;
 
 #[derive(Debug)]
 pub(crate) enum RenderCommand {
+    CleanupStaleFrames,
     RegisterDisplay {
         display: DisplayInfo,
         default_scene: Option<PathBuf>,
@@ -162,6 +163,7 @@ impl RendererWorker {
 
     fn handle_command(&mut self, command: RenderCommand) -> bool {
         match command {
+            RenderCommand::CleanupStaleFrames => self.cleanup_stale_frame_files(),
             RenderCommand::RegisterDisplay {
                 display,
                 default_scene,
@@ -215,6 +217,37 @@ impl RendererWorker {
                 .and_then(|output| output.scene_path.clone())
         {
             self.load_scene(&display_id, scene_path);
+        }
+    }
+
+    fn cleanup_stale_frame_files(&self) {
+        let directory = self.runtime_dir.join("framefork").join("frames");
+        let entries = match fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) => {
+                eprintln!(
+                    "[Framefork] cannot inspect stale frame directory {}: {error}",
+                    directory.display()
+                );
+                return;
+            }
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|extension| extension != "ffrgba") {
+                continue;
+            }
+            if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+                continue;
+            }
+            if let Err(error) = fs::remove_file(&path) {
+                eprintln!(
+                    "[Framefork] cannot remove stale frame file {}: {error}",
+                    path.display()
+                );
+            }
         }
     }
 
