@@ -35,11 +35,11 @@ The path must be absolute and identify a scene directory or a `.pkg` file.
 
 ## Known Linux media limitations
 
-PipeWire loopback capture and MPRIS metadata are not connected (audio capture
-reports silence and media metadata is empty). Embedded MP4-in-TEX decoding is
-unavailable on non-Windows builds. The existing Windows Media Foundation
-decoder and WASAPI/SMTC adapters remain Windows-only. Scene sound playback
-uses the portable `rodio` path, but it does not replace PipeWire capture.
+Scene audio playback is not connected to the daemon render worker yet.
+PipeWire loopback capture and MPRIS metadata are also not connected (audio
+spectrum input reports silence and media metadata is empty). Embedded
+MP4-in-TEX decoding is unavailable on non-Windows builds. The existing Windows
+Media Foundation decoder and WASAPI/SMTC adapters remain Windows-only.
 
 ## Requirements
 
