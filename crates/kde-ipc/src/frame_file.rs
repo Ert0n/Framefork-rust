@@ -9,6 +9,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
@@ -60,7 +61,11 @@ impl FrameFileWriter {
             .open(&path)?;
         file.set_permissions(fs::Permissions::from_mode(0o600))?;
 
-        let mut sequence = 0;
+        let mut sequence = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_micros()
+            .min(u128::from(u64::MAX)) as u64;
         if file.metadata()?.len() >= HEADER_LEN as u64 {
             let _lock = FileLock::shared(&file)?;
             let mut header = [0u8; HEADER_LEN];
@@ -213,7 +218,8 @@ mod tests {
             0, 0, 255, 255, 255, 255, 255, 255,
         ];
 
-        assert_eq!(writer.publish(2, 2, &pixels).expect("publish frame"), 1);
+        let sequence = writer.publish(2, 2, &pixels).expect("publish frame");
+        assert_ne!(sequence, 0);
         let metadata = fs::metadata(writer.path()).expect("frame metadata");
         assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
         assert_eq!(metadata.len(), (HEADER_LEN + pixels.len()) as u64);
@@ -230,7 +236,10 @@ mod tests {
         assert_eq!(u32::from_le_bytes(contents[12..16].try_into().unwrap()), 2);
         assert_eq!(u32::from_le_bytes(contents[16..20].try_into().unwrap()), 2);
         assert_eq!(u32::from_le_bytes(contents[20..24].try_into().unwrap()), 8);
-        assert_eq!(u64::from_le_bytes(contents[24..32].try_into().unwrap()), 1);
+        assert_eq!(
+            u64::from_le_bytes(contents[24..32].try_into().unwrap()),
+            sequence
+        );
         assert_eq!(&contents[HEADER_LEN..], &pixels);
 
         drop(_lock);
