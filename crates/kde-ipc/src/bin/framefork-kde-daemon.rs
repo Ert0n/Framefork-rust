@@ -104,6 +104,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let render_sender = render_service.sender();
     let active_displays = Arc::new(Mutex::new(HashSet::<String>::new()));
     let callback_displays = Arc::clone(&active_displays);
+    let callback_default_scene = default_scene.clone();
 
     let server = frame_kde_ipc::unix::UnixIpcServer::bind_with_observer(
         &socket_path,
@@ -115,7 +116,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 request,
                 &render_sender,
                 &callback_displays,
-                default_scene.as_deref(),
+                callback_default_scene.as_deref(),
             );
         },
     )?;
